@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { pb } from "./api";
 
-type Copy = { id: string; created: string; bytes: number; remote: boolean };
+type Copy = { id: string; created: string; bytes: number; remote: boolean; available: boolean };
 type Inventory = { copies: Copy[]; funded: boolean };
 const path = "/api/workspace/copies";
 
@@ -15,7 +15,7 @@ export default function WorkspaceCopies() {
   async function refresh() {
     const next = await pb.send<Inventory>(path, { method: "GET", cache: "no-store" });
     setInventory(next);
-    setSelected(previous => next.copies.some(item => item.id === previous) ? previous : next.copies[0]?.id || "");
+    setSelected(previous => next.copies.some(item => item.id === previous) ? previous : next.copies.find(item => item.available)?.id || "");
   }
   useEffect(() => { refresh().catch(() => setMessage("Could not load recovery copies.")); }, []);
   async function run(restore: boolean) {
@@ -42,13 +42,13 @@ export default function WorkspaceCopies() {
     <button type="button" disabled={busy || !inventory} onClick={() => run(false)}>Create verified copy</button>
     {inventory?.copies.length ? <>
       <label>Recovery copy <select value={selected} disabled={busy} onChange={e => { setSelected(e.target.value);setConfirming(false); }}>
-        {inventory.copies.map(item => <option key={item.id} value={item.id}>{new Date(item.created).toLocaleString()} · {item.remote ? "Remote and local" : "Local only"} · {Math.ceil(item.bytes / 1024)} KiB</option>)}
+        {inventory.copies.map(item => <option disabled={!item.available} key={item.id} value={item.id}>{new Date(item.created).toLocaleString()} · {!item.available ? "Unavailable here" : item.remote ? "Funded backup" : "Local only"} · {Math.ceil(item.bytes / 1024)} KiB</option>)}
       </select></label>
       {confirming ? <div>
         <p>Replace the records and attachments in this workspace with the selected copy? Changes made since that copy will be removed.</p>
         <button type="button" disabled={busy} onClick={() => run(true)}>Replace workspace with this copy</button>
         <button type="button" disabled={busy} onClick={() => setConfirming(false)}>Cancel</button>
-      </div> : <button type="button" disabled={busy} onClick={() => setConfirming(true)}>Review restore</button>}
+      </div> : <button type="button" disabled={busy || !inventory.copies.find(item => item.id === selected)?.available} onClick={() => setConfirming(true)}>Review restore</button>}
     </> : null}
     <p role="status">{busy ? "Working…" : message}</p>
   </section>;

@@ -38,19 +38,20 @@ type File struct {
 	Size         int64
 }
 type Config struct {
-	Root, AppID string
-	Objects     Objects
-	Confirm     func(context.Context) error
-	Files       func(context.Context, *sql.DB) ([]File, error)
-	Materialize func(context.Context, File) error
+	Root, AppID, IdentityTable string
+	Objects                    Objects
+	Confirm                    func(context.Context) error
+	Files                      func(context.Context, *sql.DB) ([]File, error)
+	Materialize                func(context.Context, File) error
 }
 type copyInfo struct {
-	ID      string   `json:"id"`
-	Created string   `json:"created"`
-	Bytes   int64    `json:"bytes"`
-	Remote  bool     `json:"remote"`
-	Digest  string   `json:"digest"`
-	Parts   []string `json:"parts,omitempty"`
+	ID        string   `json:"id"`
+	Created   string   `json:"created"`
+	Bytes     int64    `json:"bytes"`
+	Remote    bool     `json:"remote"`
+	Digest    string   `json:"digest"`
+	Available bool     `json:"available,omitempty"`
+	Parts     []string `json:"parts,omitempty"`
 }
 
 const catalog = "CREATE TABLE IF NOT EXISTS _drop_workspace_copies(id TEXT PRIMARY KEY, info TEXT NOT NULL)"
@@ -121,6 +122,14 @@ func (c Config) dbFiles(ctx context.Context, p string) ([]File, error) {
 	var check string
 	if err = db.QueryRowContext(ctx, "PRAGMA integrity_check").Scan(&check); err != nil || check != "ok" {
 		return nil, errors.New("copy failed SQLite integrity verification")
+	}
+	if c.IdentityTable != "_crew_drop_identity" && c.IdentityTable != "_atlas_drop_identity" {
+		return nil, errors.New("unknown workspace identity table")
+	}
+	var count int
+	var appID string
+	if err = db.QueryRowContext(ctx, "SELECT count(*),coalesce(min(app_id),'') FROM "+c.IdentityTable).Scan(&count, &appID); err != nil || count != 1 || appID != c.AppID {
+		return nil, errors.New("recovery copy belongs to another workspace")
 	}
 	return c.Files(ctx, db)
 }
@@ -439,6 +448,8 @@ func Register(e *core.ServeEvent, c Config) error {
 		}
 		for i := range items {
 			items[i].Parts = nil
+			local, err := os.Stat(filepath.Join(c.Root, "copies", items[i].ID+".zip"))
+			items[i].Available = (err == nil && local.Mode().IsRegular()) || (items[i].Remote && c.Objects != nil)
 		}
 		return re.JSON(200, map[string]any{"copies": items, "funded": c.Objects != nil})
 	}).Bind(require)

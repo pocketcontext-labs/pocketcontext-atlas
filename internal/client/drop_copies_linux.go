@@ -43,7 +43,7 @@ func registerWorkspaceCopies(e *core.ServeEvent, p *appserver.Project, id string
 	if err != nil {
 		return err
 	}
-	return workspacecopy.Register(e, workspacecopy.Config{Root: filepath.Dir(p.Cache), AppID: id, Files: copyOriginals, Objects: objects, Confirm: confirmCopy})
+	return workspacecopy.Register(e, workspacecopy.Config{Root: filepath.Dir(p.Cache), AppID: id, IdentityTable: "_atlas_drop_identity", Files: copyOriginals, Objects: objects, Confirm: confirmCopy})
 }
 
 func copyOriginals(ctx context.Context, db *sql.DB) ([]workspacecopy.File, error) {
