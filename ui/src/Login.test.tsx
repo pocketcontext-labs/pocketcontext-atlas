@@ -16,7 +16,7 @@ beforeEach(() => {
   history.replaceState(null, "", "/");
   vi.spyOn(api, "loginMode").mockResolvedValue("email");
   vi.spyOn(api, "loginEmail").mockResolvedValue(undefined);
-  vi.spyOn(api, "requestEmailLogin").mockResolvedValue(undefined);
+  vi.spyOn(api, "requestEmailLogin").mockResolvedValue("test-otp-id");
   vi.spyOn(api, "loginPassword").mockResolvedValue(undefined);
 });
 afterEach(() => {
@@ -305,4 +305,15 @@ describe("OAuth sign-in route", () => {
     expect(replace).not.toHaveBeenCalled();
     expect(localStorage.getItem(returnKey)).toBeNull();
   });
+});
+
+it("redeems the six-digit Drop code against its own pending request", async () => {
+  vi.mocked(api.loginMode).mockResolvedValue("email-code");
+  vi.spyOn(api, "loginEmailCode").mockResolvedValue(undefined);
+  render(<Login />);
+  fireEvent.change(await screen.findByLabelText("Email"), { target: { value: "owner@example.test" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send sign-in code" }));
+  fireEvent.change(await screen.findByLabelText("Six-digit email code"), { target: { value: "123456" } });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  await waitFor(() => expect(api.loginEmailCode).toHaveBeenCalledExactlyOnceWith("test-otp-id", "123456"));
 });

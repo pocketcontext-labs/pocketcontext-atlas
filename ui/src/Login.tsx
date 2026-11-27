@@ -37,6 +37,7 @@ export default function Login({
   const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [otpId, setOtpId] = useState("");
   const [sent, setSent] = useState(false);
   const [link, setLink] = useState(emailLink);
   useEffect(() => {
@@ -81,7 +82,7 @@ export default function Login({
     const form = new FormData(event.currentTarget);
     const hash = location.hash;
     void run(async () => {
-      await api.requestEmailLogin(String(form.get("email")));
+      setOtpId(await api.requestEmailLogin(String(form.get("email"))));
       // The emailed link usually opens in a new tab: keep the consent request.
       const target = loginReturnHash(hash);
       if (target) rememberLoginReturn(target);
@@ -160,9 +161,21 @@ export default function Login({
             </p>
           </>
         )}
-        {mode === "email" && (
+        {(mode === "email" || mode === "email-code") && (
           <>
-            {link ? (
+            {mode === "email-code" && otpId ? (
+              <form className="login-form" onSubmit={(event) => {
+                event.preventDefault();
+                const code = String(new FormData(event.currentTarget).get("code"));
+                void run(async () => { await api.loginEmailCode(otpId, code); onEmailComplete?.(); });
+              }}>
+                <label>Six-digit email code
+                  <input required autoFocus name="code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} />
+                </label>
+                <button className="primary-button" disabled={busy}>Sign in</button>
+                <button type="button" disabled={busy} onClick={() => { setOtpId(""); setSent(false); setError(""); }}>Request another code</button>
+              </form>
+            ) : link && mode === "email" ? (
               <div className="login-form">
                 <h2>Log in with email</h2>
                 {link.otpId ? (
@@ -206,11 +219,11 @@ export default function Login({
                   />
                 </label>
                 <button className="primary-button" disabled={busy}>
-                  Send login link
+                  {mode === "email-code" ? "Send sign-in code" : "Send login link"}
                 </button>
               </form>
             )}
-            {sent && (
+            {sent && mode === "email" && (
               <p role="status">
                 If this email matches this knowledge base, a login link is on
                 its way. Check your inbox and spam folder.

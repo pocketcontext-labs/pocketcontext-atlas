@@ -1,3 +1,7 @@
+# PocketContext Atlas for Drop
+
+Read [drop/README.md](drop/README.md) before changing the Drop guest. Changes in this repository target the Drop executable. Keep origin on the derivative and upstream on Atlas. Preserve the single-owner contract, the volume fencing and app identity checks. Release guest artifacts with drop/build.sh. Upstream container deployment instructions below apply to upstream hosted instances.
+
 # PocketContext Atlas
 
 PocketContext Atlas (executable `pocketcontext-atlas`, formerly PocketContext): local knowledge base built as one Go binary on `pocketcontext-core`. Read README.md and docs/data-model.md before changes.

@@ -100,6 +100,7 @@ button:focus-visible,a:focus-visible{outline:2px solid #35694f;outline-offset:4p
 // Policy returns the public routes, maintenance reads and observability lists.
 func Policy() appserver.Policy {
 	return appserver.Policy{
+		Accounts:    appserver.AccountsSingle,
 		PublicRoute: PublicRouteFactory,
 		Maintenance: maintenance.Policy{
 			ReadPosts: map[string]bool{"/api/context/query": true, "/api/context/search": true, "/api/files/token": true},

@@ -1,4 +1,6 @@
-# PocketContext Atlas
+# PocketContext Atlas for Drop
+
+This history-preserving Atlas derivative runs official workspaces on Drop. See the [Drop guest build, verification and recovery guide](drop/README.md).
 
 Formerly PocketContext; the knowledge base of the PocketContext family, a single binary named `pocketcontext-atlas`. See [what changed in 0.25.0](docs/releases/0.25.0.md) and the [upgrade runbook](docs/upgrades.md) for moving an existing PocketContext 0.24.x installation.
 
