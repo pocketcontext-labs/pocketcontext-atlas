@@ -26,6 +26,33 @@ export function readEmailLoginLink(): EmailLoginLink | null {
   return { otpId, password };
 }
 
+const dropReturnKey = "pocketcontext.reader.dropReturn";
+
+function rememberDropReturn() {
+  try {
+    sessionStorage.setItem(dropReturnKey, JSON.stringify({
+      hash: location.hash,
+      expires: Date.now() + 5 * 60 * 1000,
+    }));
+  } catch {
+    // Sign-in can still return to the workspace root without session storage.
+  }
+}
+
+function takeDropReturn(): string {
+  try {
+    const saved = sessionStorage.getItem(dropReturnKey);
+    sessionStorage.removeItem(dropReturnKey);
+    if (!saved) return "";
+    const target = JSON.parse(saved);
+    if (typeof target.hash === "string" && target.hash.startsWith("#/") &&
+        typeof target.expires === "number" && target.expires > Date.now()) return target.hash;
+  } catch {
+    // A missing or malformed return target falls back to the workspace root.
+  }
+  return "";
+}
+
 export default function Login({
   emailLink,
   onEmailComplete,
@@ -43,7 +70,7 @@ export default function Login({
     const state = query.get("state");
     if (!code || !state) return;
     completedDropReturn.current = true;
-    history.replaceState(null, "", location.pathname + location.search);
+    history.replaceState(null, "", location.pathname + location.search + takeDropReturn());
     void api.loginWithDrop(code, state).catch(() => {
       setError("Could not sign in with Drop. Try again or use the email code.");
     });
@@ -214,7 +241,7 @@ export default function Login({
               <>
                 {dropSignIn && (
                   <div className="login-methods">
-                    <a className="primary-button" href="/api/drop/sign-in">Sign in with Drop</a>
+                    <a className="primary-button" href="/api/drop/sign-in" onClick={rememberDropReturn}>Sign in with Drop</a>
                     <p className="login-method-divider">Or sign in by email</p>
                   </div>
                 )}
