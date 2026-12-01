@@ -180,6 +180,9 @@ func PublicRouteFactory(app core.App) func(method, path string) bool {
 // publicRoute is deliberately an allowlist. A future local API does not become
 // public merely because it was registered on the application's router.
 func publicRoute(method, p string, collections map[string]bool, sources map[string]bool) bool {
+	if p == "/api/drop/sign-in" {
+		return method == http.MethodGet || method == http.MethodPost
+	}
 	read := method == http.MethodGet || method == http.MethodHead
 	if read && (p == "/" || p == "/api/bundle/auth-mode" || p == "/bundle/login" || p == "/bundle/login.js") {
 		return true

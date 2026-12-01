@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Brand from "./Brand";
 import { api, localIdentity, type AuthMode } from "./api";
 import {
@@ -34,6 +34,20 @@ export default function Login({
   onEmailComplete?: () => void;
 }) {
   const [mode, setMode] = useState<AuthMode | null>(null);
+  const [dropSignIn, setDropSignIn] = useState(false);
+  const completedDropReturn = useRef(false);
+  useEffect(() => {
+    if (!dropSignIn || completedDropReturn.current) return;
+    const query = new URLSearchParams(location.hash.slice(1));
+    const code = query.get("code");
+    const state = query.get("state");
+    if (!code || !state) return;
+    completedDropReturn.current = true;
+    history.replaceState(null, "", location.pathname + location.search);
+    void api.loginWithDrop(code, state).catch(() => {
+      setError("Could not sign in with Drop. Try again or use the email code.");
+    });
+  }, [dropSignIn]);
   const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -44,7 +58,7 @@ export default function Login({
     let active = true;
     setError("");
     api
-      .loginMode()
+      .loginMode((enabled) => { if (active) setDropSignIn(enabled); })
       .then((value) => {
         if (active) setMode(value);
       })
@@ -120,6 +134,9 @@ export default function Login({
           Your notes and sources, gathered into pages you can follow back to the
           original evidence.
         </p>
+        {dropSignIn && !link && (
+          <a className="primary-button" href="/api/drop/sign-in">Sign in with Drop</a>
+        )}
         {mode === null && !error && (
           <p role="status">Loading sign-in options…</p>
         )}
