@@ -125,18 +125,7 @@ export default function Login({
     <main className="login-shell">
       <section className="login-card">
         <Brand />
-        <h1>
-          Your knowledge.
-          <br />
-          Connected.
-        </h1>
-        <p>
-          Your notes and sources, gathered into pages you can follow back to the
-          original evidence.
-        </p>
-        {dropSignIn && !link && (
-          <a className="primary-button" href="/api/drop/sign-in">Sign in with Drop</a>
-        )}
+        <h1>Log in to Atlas</h1>
         {mode === null && !error && (
           <p role="status">Loading sign-in options…</p>
         )}
@@ -222,23 +211,30 @@ export default function Login({
                 </button>
               </div>
             ) : (
-              <form className="login-form" onSubmit={email}>
-                <h2>Log in with email</h2>
-                <label>
-                  Email
-                  <input
-                    required
-                    autoFocus
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    maxLength={255}
-                  />
-                </label>
-                <button className="primary-button" disabled={busy}>
-                  {mode === "email-code" ? "Send sign-in code" : "Send login link"}
-                </button>
-              </form>
+              <>
+                {dropSignIn && (
+                  <div className="login-methods">
+                    <a className="primary-button" href="/api/drop/sign-in">Sign in with Drop</a>
+                    <p className="login-method-divider">Or sign in by email</p>
+                  </div>
+                )}
+                <form className="login-form" onSubmit={email}>
+                  <label>
+                    Email
+                    <input
+                      required
+                      autoFocus={!dropSignIn}
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      maxLength={255}
+                    />
+                  </label>
+                  <button className={dropSignIn ? "primary-button secondary-button" : "primary-button"} disabled={busy}>
+                    {mode === "email-code" ? "Send sign-in code" : "Send login link"}
+                  </button>
+                </form>
+              </>
             )}
             {sent && mode === "email" && (
               <p role="status">
@@ -259,9 +255,6 @@ export default function Login({
             {error}
           </p>
         )}
-        <div className="login-footer">
-          <span className="live-dot" /> Living pages. Traceable sources.
-        </div>
       </section>
     </main>
   );

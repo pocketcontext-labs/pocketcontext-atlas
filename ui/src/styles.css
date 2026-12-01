@@ -727,10 +727,32 @@ select {
 .login-card h1 {
   font-family: Georgia, serif;
   font-weight: 400;
-  font-size: 49px;
+  font-size: 34px;
   line-height: 1.15;
-  letter-spacing: -1.5px;
+  letter-spacing: -1px;
+  margin: 0 0 20px;
+}
+.login-methods .primary-button {
+  text-decoration: none;
+}
+.login-method-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin: 20px 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+.login-method-divider::before,
+.login-method-divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid currentColor;
+  opacity: 0.3;
+}
+.login-methods + form {
+  margin-top: 0;
 }
 .login-card > p {
   font-size: 14px;
@@ -756,16 +778,6 @@ select {
 }
 .login-card input {
   padding: 10px;
-}
-.login-footer {
-  border-top: 1px solid var(--border);
-  padding-top: 22px;
-  margin-top: 35px;
-  display: flex;
-  gap: 9px;
-  align-items: center;
-  color: var(--quiet);
-  font-size: 11px;
 }
 .login-card .login-error {
   color: var(--danger);
@@ -884,9 +896,6 @@ select {
   }
   .skip-link {
     left: 12px;
-  }
-  .login-card h1 {
-    font-size: 43px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
