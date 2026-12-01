@@ -1,6 +1,6 @@
 # PocketContext Atlas for Drop
 
-Build on Linux/amd64 with Go from go.mod, Node, pnpm and musl-gcc. Run `drop/build.sh` to build the reader and the static, single executable in `drop/build/`. The script verifies the pinned Litestream 0.5.18 payload and the 90 MiB release limit. Run `python3 drop/check.py` and `go test -tags "$(cat build-tags.txt),atlas_drop" ./...`. The binary reports its requirements through `--drop-manifest`.
+Build on Linux/amd64 with Go from go.mod, Node, pnpm and musl-gcc. Run `drop/build.sh` to build the reader and the static, single executable in `drop/build/`. The script verifies the pinned Litestream 0.5.18 payload and the 90 MiB release limit. Run `python3 drop/check.py` and `go test -tags "$(cat build-tags.txt),atlas_drop" ./...`. The binary reports a 512 MiB memory minimum through `--drop-manifest`, which maps to Drop’s 2× tier.
 
 Drop provides one guest volume, the owner's verified email, the node sign-in email service and optionally an app-scoped S3 proxy. The Atlas guest uses Drop's same managed environment keys as Crew. It serves the workspace on 8080 and authenticated lifecycle hooks on 8081. Core binds the database and email-only hosted account to the workspace. Atlas stores the project and private working copy under the volume's `atlas/` directory.
 
