@@ -1,3 +1,5 @@
+//go:build linux && atlas_drop
+
 // Package dropsupervisor runs the two-listener Atlas process used in a Drop guest.
 package dropsupervisor
 

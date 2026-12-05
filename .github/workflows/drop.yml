@@ -2,6 +2,7 @@ name: Drop guest
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,10 +23,9 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y musl-tools
           npm install --global pnpm@10.33.2
           drop/build.sh
+          python3 tests/name_check.py --binary drop/build/pocketcontext-atlas-drop-linux-amd64
           python3 drop/check.py
-          CGO_ENABLED=1 go test -tags "$(cat build-tags.txt),atlas_drop" ./...
-          (cd ui && pnpm test)
-          make test e2e
+          CGO_ENABLED=1 go test -tags "$(cat build-tags.txt),atlas_drop" ./internal/dropsupervisor ./internal/dropfiles ./internal/client ./internal/workspacecopy
       - name: Checksum the tested guest
         working-directory: drop/build
         run: sha256sum pocketcontext-atlas-drop-linux-amd64 > checksums.txt

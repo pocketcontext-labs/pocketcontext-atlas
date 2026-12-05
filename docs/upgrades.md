@@ -1,5 +1,11 @@
 # Upgrades and multiple releases
 
+## PocketContext Atlas 0.25.0 to 0.26.0
+
+No data migration. The database, `pocketcontext.json`, `storage/`, private cache, tunnel address and saved client sessions are unchanged. `0.26.0` unifies the self-hosted Atlas release and the PocketContext Drop guest (`pocketcontext-atlas-drop-linux-amd64`, declaring `identity_login_v1` in `--drop-manifest`) in one repository and updates `pocketcontext-core` to `0.3.3`.
+
+Stop the running server, take a complete backup of the project folder, replace the executable with `POCKETCONTEXT_REPLACE_VERSION=0.25.0` (or update the container image), and upgrade paired clients to `0.26.0`. Rollback to `0.25.0` can reuse the same database.
+
 ## PocketContext 0.24.x to PocketContext Atlas 0.25.0 (agent runbook)
 
 No data migration. The database, `pocketcontext.json`, `storage/`, private cache, tunnel

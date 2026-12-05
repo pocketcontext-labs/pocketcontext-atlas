@@ -8,12 +8,8 @@ Trial workspaces keep records and immutable source files on the local volume. Fu
 
 The workspace owner can open **Backups** in the Atlas reader to create a verified copy or select and confirm an earlier copy. Local-only copies require the original volume. Funded copies also store content-addressed archive chunks remotely. Restore keeps the workspace address and requires a new email sign-in. Treat the live volume as the sole writer; fence a failed host before recovery.
 
-This derivative preserves the upstream Git history and module identity. Configure upstream as `https://github.com/pocketcontext-labs/pocketcontext-atlas.git` and origin as `https://github.com/pocketcontext-labs/pocketcontext-atlas-drop.git`. Release the Linux guest from the derivative. The ordinary Atlas container release remains managed upstream.
+The Linux/amd64 Drop guest (`pocketcontext-atlas-drop-linux-amd64`) and its third-party notices (`THIRD_PARTY_NOTICES-drop.txt`) are built and published directly from `pocketcontext-labs/pocketcontext-atlas` alongside the self-hosted release assets. All Drop-specific code is isolated behind `//go:build linux && atlas_drop`.
 
 ## Optional sign-in through Drop
 
-A registered workspace can offer **Sign in with Drop** beside its email code.
-The Drop catalog provides the public issuer configuration for that workspace
-through `POCKETCONTEXT_IDENTITY_LOGIN`. The app uses that configuration only
-for federated sign-in. Existing sessions and email-code sign-in continue to
-work without a connection to the control plane.
+A registered workspace declares `identity_login_v1` in `drop.manifest/v1` (`optional`) so Drop 0.26.0+ provides the public issuer configuration through `POCKETCONTEXT_IDENTITY_LOGIN` and offers **Sign in with Drop** beside its email code. The app uses that configuration only for federated sign-in. Existing sessions and email-code sign-in continue to work without a connection to the control plane.

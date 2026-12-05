@@ -1,3 +1,5 @@
+//go:build linux && atlas_drop
+
 // Package dropfiles stores immutable Atlas attachment originals in one Drop app's S3 prefix.
 package dropfiles
 

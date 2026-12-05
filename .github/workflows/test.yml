@@ -7,7 +7,6 @@ permissions:
   contents: read
 jobs:
   test:
-    if: github.repository == 'pocketcontext-labs/pocketcontext-atlas'
     strategy:
       fail-fast: false
       matrix:

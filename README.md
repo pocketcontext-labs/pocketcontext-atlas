@@ -1,8 +1,6 @@
-# PocketContext Atlas for Drop
+# PocketContext Atlas
 
-This history-preserving Atlas derivative runs official workspaces on Drop. See the [Drop guest build, verification and recovery guide](drop/README.md).
-
-Formerly PocketContext; the knowledge base of the PocketContext family, a single binary named `pocketcontext-atlas`. See [what changed in 0.25.0](docs/releases/0.25.0.md) and the [upgrade runbook](docs/upgrades.md) for moving an existing PocketContext 0.24.x installation.
+Formerly PocketContext; the knowledge base of the PocketContext family, a single binary named `pocketcontext-atlas`. See [what changed in 0.26.0](docs/releases/0.26.0.md), the [Drop guest build and recovery guide](drop/README.md), and the [upgrade runbook](docs/upgrades.md) for moving an existing PocketContext 0.24.x installation.
 
 A local knowledge base in one binary. Ingest notes and other files as immutable sources, have an agent synthesize pages from their passages, and publish revisions in which every claim cites its evidence. Pages keep their full revision history; publications switch a set of revisions atomically; spaces partition the knowledge of the project's one user; full-text search covers published pages and source passages. The binary extracts passages from UTF-8 text itself; for PDFs, images, audio and other formats, the agent converts the stored original to text and records it as derived passages, so the binary never parses those formats. The binary contains the server (on PocketBase), the browser reader, the command-line client and a private tunnel to other computers, and installs an agent skill for Claude Code, Codex and Antigravity. The core knowledge base needs no other runtime.
 

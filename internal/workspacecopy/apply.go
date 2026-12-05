@@ -1,3 +1,5 @@
+//go:build linux && atlas_drop
+
 package workspacecopy
 
 import (

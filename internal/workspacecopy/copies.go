@@ -1,3 +1,5 @@
+//go:build linux && atlas_drop
+
 // Package workspacecopy implements owner-selected recovery copies for a Drop guest.
 // Copy metadata travels with SQLite replication. Copy bytes are immutable and
 // are also kept on the local volume for recovery without a funded object store.

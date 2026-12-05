@@ -29,12 +29,10 @@ env:
   IMAGE: ghcr.io/pocketcontext-labs/pocketcontext-atlas
 jobs:
   tests:
-    if: github.repository == 'pocketcontext-labs/pocketcontext-atlas'
     uses: ./.github/workflows/test.yml
     permissions:
       contents: read
   check:
-    if: github.repository == 'pocketcontext-labs/pocketcontext-atlas'
     strategy:
       fail-fast: false
       matrix:
@@ -71,7 +69,7 @@ jobs:
       - name: Populated HTTPS S3 backup and disaster restore
         run: uv run docker/recovery.py --image pocketcontext:ci
   publish:
-    if: github.repository == 'pocketcontext-labs/pocketcontext-atlas' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: [tests, check]
     strategy:
       fail-fast: false
@@ -166,7 +164,7 @@ jobs:
           [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
           printf 'digest=%s\n' "$digest" >> "$GITHUB_OUTPUT"
   deploy:
-    if: github.repository == 'pocketcontext-labs/pocketcontext-atlas' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.CONTEXT_DEPLOY_PAUSED != 'true' && vars.COLORS_PROFILE != ''
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.CONTEXT_DEPLOY_PAUSED != 'true' && vars.COLORS_PROFILE != ''
     needs: manifest
     runs-on: ubuntu-24.04
     timeout-minutes: 90

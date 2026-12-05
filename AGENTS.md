@@ -1,10 +1,6 @@
-# PocketContext Atlas for Drop
-
-Read [drop/README.md](drop/README.md) before changing the Drop guest. Changes in this repository target the Drop executable. Keep origin on the derivative and upstream on Atlas. Preserve the single-owner contract, the volume fencing and app identity checks. Release guest artifacts with drop/build.sh. Upstream container deployment instructions below apply to upstream hosted instances.
-
 # PocketContext Atlas
 
-PocketContext Atlas (executable `pocketcontext-atlas`, formerly PocketContext): local knowledge base built as one Go binary on `pocketcontext-core`. Read README.md and docs/data-model.md before changes.
+PocketContext Atlas (executable `pocketcontext-atlas`, formerly PocketContext): local knowledge base built as one Go binary on `pocketcontext-core`, also shipping the Linux/amd64 PocketContext Drop guest (`pocketcontext-atlas-drop-linux-amd64`) behind the `linux && atlas_drop` build tag from the same release. Read README.md, docs/data-model.md, and [drop/README.md](drop/README.md) before changes.
 
 - Keep the project to the database file, `storage/`, `pocketcontext.json` and the binary. Everything machine-specific (working copy, logs, local key, unpacked assets, tokens) belongs in the per-machine cache. Never write PocketBase runtime files (`.notify`, `auxiliary.db`, `types.d.ts`, backups) into the project folder.
 - Never let the server open the synced database directly. Copy it in on start and write back only through consistent snapshots and atomic renames. Never overwrite a synced file that changed elsewhere; keep both and require an explicit `recover`.
