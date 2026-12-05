@@ -23,7 +23,7 @@ await context.route('**/*',async route=>{
 try{
  const page=await context.newPage();page.on('pageerror',e=>problems.push(e.message));
  await page.goto(origin);
- await page.getByRole('heading',{name:'Log in with email',exact:true}).waitFor();
+ await page.getByRole('heading',{name:'Log in to Atlas',exact:true}).waitFor();
  assert.equal(await page.locator('input[type=password]').count(),0);
  let caller=page;
  const call=async(path,body,token='',form=false)=>caller.evaluate(async({path,body,token,form})=>{
