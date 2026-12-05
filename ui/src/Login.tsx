@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Brand from "./Brand";
 import { api, localIdentity, type AuthMode } from "./api";
 import {
@@ -26,6 +26,33 @@ export function readEmailLoginLink(): EmailLoginLink | null {
   return { otpId, password };
 }
 
+const dropReturnKey = "pocketcontext.reader.dropReturn";
+
+function rememberDropReturn() {
+  try {
+    sessionStorage.setItem(dropReturnKey, JSON.stringify({
+      hash: location.hash,
+      expires: Date.now() + 5 * 60 * 1000,
+    }));
+  } catch {
+    // Sign-in can still return to the workspace root without session storage.
+  }
+}
+
+function takeDropReturn(): string {
+  try {
+    const saved = sessionStorage.getItem(dropReturnKey);
+    sessionStorage.removeItem(dropReturnKey);
+    if (!saved) return "";
+    const target = JSON.parse(saved);
+    if (typeof target.hash === "string" && target.hash.startsWith("#/") &&
+        typeof target.expires === "number" && target.expires > Date.now()) return target.hash;
+  } catch {
+    // A missing or malformed return target falls back to the workspace root.
+  }
+  return "";
+}
+
 export default function Login({
   emailLink,
   onEmailComplete,
@@ -34,16 +61,31 @@ export default function Login({
   onEmailComplete?: () => void;
 }) {
   const [mode, setMode] = useState<AuthMode | null>(null);
+  const [dropSignIn, setDropSignIn] = useState(false);
+  const completedDropReturn = useRef(false);
+  useEffect(() => {
+    if (!dropSignIn || completedDropReturn.current) return;
+    const query = new URLSearchParams(location.hash.slice(1));
+    const code = query.get("code");
+    const state = query.get("state");
+    if (!code || !state) return;
+    completedDropReturn.current = true;
+    history.replaceState(null, "", location.pathname + location.search + takeDropReturn());
+    void api.loginWithDrop(code, state).catch(() => {
+      setError("Could not sign in with Drop. Try again or use the email code.");
+    });
+  }, [dropSignIn]);
   const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [otpId, setOtpId] = useState("");
   const [sent, setSent] = useState(false);
   const [link, setLink] = useState(emailLink);
   useEffect(() => {
     let active = true;
     setError("");
     api
-      .loginMode()
+      .loginMode((enabled) => { if (active) setDropSignIn(enabled); })
       .then((value) => {
         if (active) setMode(value);
       })
@@ -81,7 +123,7 @@ export default function Login({
     const form = new FormData(event.currentTarget);
     const hash = location.hash;
     void run(async () => {
-      await api.requestEmailLogin(String(form.get("email")));
+      setOtpId(await api.requestEmailLogin(String(form.get("email"))));
       // The emailed link usually opens in a new tab: keep the consent request.
       const target = loginReturnHash(hash);
       if (target) rememberLoginReturn(target);
@@ -110,15 +152,7 @@ export default function Login({
     <main className="login-shell">
       <section className="login-card">
         <Brand />
-        <h1>
-          Your knowledge.
-          <br />
-          Connected.
-        </h1>
-        <p>
-          Your notes and sources, gathered into pages you can follow back to the
-          original evidence.
-        </p>
+        <h1>Log in to Atlas</h1>
         {mode === null && !error && (
           <p role="status">Loading sign-in options…</p>
         )}
@@ -160,9 +194,21 @@ export default function Login({
             </p>
           </>
         )}
-        {mode === "email" && (
+        {(mode === "email" || mode === "email-code") && (
           <>
-            {link ? (
+            {mode === "email-code" && otpId ? (
+              <form className="login-form" onSubmit={(event) => {
+                event.preventDefault();
+                const code = String(new FormData(event.currentTarget).get("code"));
+                void run(async () => { await api.loginEmailCode(otpId, code); onEmailComplete?.(); });
+              }}>
+                <label>Six-digit email code
+                  <input required autoFocus name="code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} />
+                </label>
+                <button className="primary-button" disabled={busy}>Sign in</button>
+                <button type="button" disabled={busy} onClick={() => { setOtpId(""); setSent(false); setError(""); }}>Request another code</button>
+              </form>
+            ) : link && mode === "email" ? (
               <div className="login-form">
                 <h2>Log in with email</h2>
                 {link.otpId ? (
@@ -192,25 +238,32 @@ export default function Login({
                 </button>
               </div>
             ) : (
-              <form className="login-form" onSubmit={email}>
-                <h2>Log in with email</h2>
-                <label>
-                  Email
-                  <input
-                    required
-                    autoFocus
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    maxLength={255}
-                  />
-                </label>
-                <button className="primary-button" disabled={busy}>
-                  Send login link
-                </button>
-              </form>
+              <>
+                {dropSignIn && (
+                  <div className="login-methods">
+                    <a className="primary-button" href="/api/drop/sign-in" onClick={rememberDropReturn}>Sign in with Drop</a>
+                    <p className="login-method-divider">Or sign in by email</p>
+                  </div>
+                )}
+                <form className="login-form" onSubmit={email}>
+                  <label>
+                    Email
+                    <input
+                      required
+                      autoFocus={!dropSignIn}
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      maxLength={255}
+                    />
+                  </label>
+                  <button className={dropSignIn ? "primary-button secondary-button" : "primary-button"} disabled={busy}>
+                    {mode === "email-code" ? "Send sign-in code" : "Send login link"}
+                  </button>
+                </form>
+              </>
             )}
-            {sent && (
+            {sent && mode === "email" && (
               <p role="status">
                 If this email matches this knowledge base, a login link is on
                 its way. Check your inbox and spam folder.
@@ -229,9 +282,6 @@ export default function Login({
             {error}
           </p>
         )}
-        <div className="login-footer">
-          <span className="live-dot" /> Living pages. Traceable sources.
-        </div>
       </section>
     </main>
   );

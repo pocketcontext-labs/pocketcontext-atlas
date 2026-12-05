@@ -37,14 +37,18 @@ func Hooks() appserver.Hooks {
 }
 
 func mustRuntime() *appserver.Runtime {
-	rt, err := appserver.New(appserver.Config{
-		Identity: atlaspolicy.Identity, Version: buildinfo.Version, Commit: buildinfo.Commit, Assets: assets.Assets,
-		Policy: atlaspolicy.Policy(), Hooks: Hooks(), Text: atlaspolicy.Text,
-	})
+	rt, err := NewRuntime(Hooks(), atlaspolicy.Policy())
 	if err != nil {
 		panic(err)
 	}
 	return rt
+}
+
+func NewRuntime(hooks appserver.Hooks, policy appserver.Policy) (*appserver.Runtime, error) {
+	return appserver.New(appserver.Config{
+		Identity: atlaspolicy.Identity, Version: buildinfo.Version, Commit: buildinfo.Commit, Assets: assets.Assets,
+		Policy: policy, Hooks: hooks, Text: atlaspolicy.Text,
+	})
 }
 
 // KnownApp reports whether an app id belongs to this application or an earlier

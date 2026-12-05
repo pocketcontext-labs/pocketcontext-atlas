@@ -16,7 +16,7 @@ beforeEach(() => {
   history.replaceState(null, "", "/");
   vi.spyOn(api, "loginMode").mockResolvedValue("email");
   vi.spyOn(api, "loginEmail").mockResolvedValue(undefined);
-  vi.spyOn(api, "requestEmailLogin").mockResolvedValue(undefined);
+  vi.spyOn(api, "requestEmailLogin").mockResolvedValue("test-otp-id");
   vi.spyOn(api, "loginPassword").mockResolvedValue(undefined);
 });
 afterEach(() => {
@@ -305,4 +305,45 @@ describe("OAuth sign-in route", () => {
     expect(replace).not.toHaveBeenCalled();
     expect(localStorage.getItem(returnKey)).toBeNull();
   });
+});
+
+it("redeems the six-digit Drop code against its own pending request", async () => {
+  vi.mocked(api.loginMode).mockResolvedValue("email-code");
+  vi.spyOn(api, "loginEmailCode").mockResolvedValue(undefined);
+  render(<Login />);
+  fireEvent.change(await screen.findByLabelText("Email"), { target: { value: "owner@example.test" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send sign-in code" }));
+  fireEvent.change(await screen.findByLabelText("Six-digit email code"), { target: { value: "123456" } });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  await waitFor(() => expect(api.loginEmailCode).toHaveBeenCalledExactlyOnceWith("test-otp-id", "123456"));
+});
+
+it("offers email sign-in after the Drop callback fails", async () => {
+  vi.mocked(api.loginMode).mockImplementation(async (onDropSignIn) => {
+    onDropSignIn?.(true);
+    return "email-code";
+  });
+  const signIn = vi.spyOn(api, "loginWithDrop").mockRejectedValue(new Error("unavailable"));
+  history.replaceState(null, "", "/#code=synthetic-code&state=synthetic-state");
+  render(<StrictMode><Login /></StrictMode>);
+  expect(await screen.findByText(/Could not sign in with Drop/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Sign in with Drop" })).toHaveAttribute("href", "/api/drop/sign-in");
+  expect(screen.getByLabelText("Email")).toBeInTheDocument();
+  expect(signIn).toHaveBeenCalledExactlyOnceWith("synthetic-code", "synthetic-state");
+  expect(location.hash).toBe("");
+});
+
+it("returns to the original workspace view after Drop sign-in", async () => {
+  vi.mocked(api.loginMode).mockImplementation(async (onDropSignIn) => {
+    onDropSignIn?.(true);
+    return "email-code";
+  });
+  const signIn = vi.spyOn(api, "loginWithDrop").mockResolvedValue(undefined);
+  const key = "pocketcontext.reader.dropReturn";
+  sessionStorage.setItem(key, JSON.stringify({ hash: "#/saved-view", expires: Date.now() + 1000 }));
+  history.replaceState(null, "", "/#code=synthetic-code&state=synthetic-state");
+  render(<Login />);
+  await waitFor(() => expect(signIn).toHaveBeenCalledExactlyOnceWith("synthetic-code", "synthetic-state"));
+  expect(location.hash).toBe("#/saved-view");
+  expect(sessionStorage.getItem(key)).toBeNull();
 });

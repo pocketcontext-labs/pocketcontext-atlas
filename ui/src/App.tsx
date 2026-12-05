@@ -1,3 +1,4 @@
+import WorkspaceBackupMenu from "./WorkspaceBackupMenu";
 import Login, { readEmailLoginLink } from "./Login";
 import Brand from "./Brand";
 import {
@@ -1322,6 +1323,7 @@ function Reader() {
             </strong>
           </div>
           <div className="topbar-actions">
+            {import.meta.env.VITE_DROP_WORKSPACE === "1" && <WorkspaceBackupMenu />}
             {current.collection === "pages" && (
               <label className="publication-control">
                 <span className="sr-only">Version</span>

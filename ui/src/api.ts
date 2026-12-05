@@ -671,20 +671,25 @@ export async function loginPassword(password: string): Promise<void> {
     client.collection("users").authWithPassword(localIdentity, password),
   );
 }
-export type AuthMode = "email" | "password";
-export async function loginMode(): Promise<AuthMode> {
+export type AuthMode = "email" | "email-code" | "password";
+export async function loginMode(onDropSignIn?: (enabled: boolean) => void): Promise<AuthMode> {
   const client = new PocketBase(pb.baseURL, new BaseAuthStore());
-  const result = await client.send<{ mode: AuthMode }>(
+  const result = await client.send<{ mode: string; codeOnly?: boolean; identitySignIn?: boolean }>(
     "/api/bundle/auth-mode",
     { method: "GET" },
   );
   if (result.mode !== "email" && result.mode !== "password")
     throw new Error("Unable to load sign-in options. Please try again.");
-  return result.mode;
+  onDropSignIn?.(result.mode === "email" && result.identitySignIn === true);
+  return result.mode === "email" && result.codeOnly === true
+    ? "email-code"
+    : result.mode;
 }
-export async function requestEmailLogin(email: string): Promise<void> {
+/** Returns the login request id that the emailed code is bound to. */
+export async function requestEmailLogin(email: string): Promise<string> {
   const client = new PocketBase(pb.baseURL, new BaseAuthStore());
-  await client.collection("users").requestOTP(email.trim());
+  const result = await client.collection("users").requestOTP(email.trim());
+  return result.otpId;
 }
 export async function loginEmail(
   otpId: string,
@@ -692,6 +697,23 @@ export async function loginEmail(
 ): Promise<void> {
   await signIn((client) =>
     client.collection("users").authWithOTP(otpId, password),
+  );
+}
+/** Redeems the 6-digit code from the login email, for the app that asked for it. */
+export async function loginEmailCode(
+  otpId: string,
+  code: string,
+): Promise<void> {
+  await signIn((client) =>
+    client.send<RecordAuthResponse>(
+      "/api/collections/users/auth-with-otp-code",
+      { method: "POST", body: { otpId, code } },
+    ),
+  );
+}
+export async function loginWithDrop(code: string, state: string): Promise<void> {
+  await signIn((client) =>
+    client.send<RecordAuthResponse>("/api/drop/sign-in", { method: "POST", body: { code, state } }),
   );
 }
 let refreshedAt = 0;
@@ -1005,6 +1027,8 @@ export const api = {
   loginMode,
   requestEmailLogin,
   loginEmail,
+  loginEmailCode,
+  loginWithDrop,
   refreshSession,
   logout,
   listPublications,
