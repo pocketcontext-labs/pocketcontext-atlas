@@ -281,3 +281,7 @@ The browser regression check uses synthetic data and a temporary UI copy. Instal
 | `scripts/dev.mjs`, `tests/dev_launcher.test.mjs` | development launcher and its tests |
 | `tests/reader_ui_browser.mjs` | reader interaction and responsive-layout browser regression |
 | `tests/ui_dev_browser.mjs` | browser regression for hot reload and development routing |
+
+## License
+
+This repository is under the [MIT license](LICENSE).
