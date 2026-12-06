@@ -1,5 +1,11 @@
 # Upgrades and multiple releases
 
+## PocketContext Atlas 0.26.0 to 0.27.0
+
+No data migration. The database, `pocketcontext.json`, `storage/`, private cache, tunnel address and saved client sessions are unchanged. `0.27.0` removes PocketBase's JavaScript VM (`plugins/jsvm` / `goja`), ports all migrations and hooks to native Go on `pocketcontext-core v0.4.0`, and reduces binary size and memory footprint across self-hosted and PocketContext Drop deployments.
+
+Stop the running server, take a complete backup of the project folder, replace the executable with `POCKETCONTEXT_REPLACE_VERSION=0.26.0` (or update the container image), and upgrade paired clients to `0.27.0`. Rollback to `0.26.0` can reuse the same database.
+
 ## PocketContext Atlas 0.25.0 to 0.26.0
 
 No data migration. The database, `pocketcontext.json`, `storage/`, private cache, tunnel address and saved client sessions are unchanged. `0.26.0` unifies the self-hosted Atlas release and the PocketContext Drop guest (`pocketcontext-atlas-drop-linux-amd64`, declaring `identity_login_v1` in `--drop-manifest`) in one repository and updates `pocketcontext-core` to `0.3.3`.

@@ -14,7 +14,7 @@ import (
 
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
-	"ganigeorgiev.com/pocketbase/pocketbase/plugins/jsvm"
+	"github.com/pocketcontext-labs/pocketcontext-atlas/internal/atlasruntime"
 )
 
 type testApp struct {
@@ -28,12 +28,9 @@ type testApp struct {
 // database and creates the project's one account.
 func newTestApp(t *testing.T) *testApp {
 	t.Helper()
-	root, err := filepath.Abs("../..")
-	if err != nil {
-		t.Fatal(err)
-	}
 	app := core.NewBaseApp(core.BaseAppConfig{DataDir: t.TempDir()})
-	jsvm.MustRegister(app, Runtime.HooksConfig(root, ""))
+	Runtime.RegisterAccountAccess(app)
+	atlasruntime.Register(app)
 	if err := app.Bootstrap(); err != nil {
 		t.Fatal(err)
 	}

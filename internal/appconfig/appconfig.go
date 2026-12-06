@@ -2,7 +2,6 @@
 package appconfig
 
 import (
-	"path/filepath"
 	"slices"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
@@ -13,6 +12,7 @@ import (
 
 	assets "github.com/pocketcontext-labs/pocketcontext-atlas"
 	"github.com/pocketcontext-labs/pocketcontext-atlas/internal/atlaspolicy"
+	"github.com/pocketcontext-labs/pocketcontext-atlas/internal/atlasruntime"
 	"github.com/pocketcontext-labs/pocketcontext-atlas/internal/buildinfo"
 	"github.com/pocketcontext-labs/pocketcontext-atlas/internal/pocketcontext/server"
 )
@@ -30,7 +30,12 @@ var Profiles *profiles.Store = Runtime.Profiles()
 func Hooks() appserver.Hooks {
 	return appserver.Hooks{
 		Register: func(app core.App, ctx appserver.RegisterContext) error {
-			server.RegisterDatabase(app, filepath.Join(ctx.AppDir, "server.json"), ctx.LivePath)
+			atlasruntime.Register(app)
+			data, err := assets.Assets.ReadFile("server.json")
+			if err != nil {
+				return err
+			}
+			server.RegisterDatabaseBytes(app, data, ctx.LivePath)
 			return nil
 		},
 	}

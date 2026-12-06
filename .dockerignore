@@ -10,10 +10,6 @@
 !cmd/**
 !internal/
 !internal/**
-!pb_hooks/
-!pb_hooks/**
-!pb_migrations/
-!pb_migrations/**
 !skills/
 !skills/**
 !docs/

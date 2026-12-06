@@ -43,16 +43,16 @@ jobs:
           core=$(go list -m -f '{{.Dir}}' github.com/pocketcontext-labs/pocketcontext-core)
           test -n "$core"
           diff --strip-trailing-cr build-tags.txt "$core/build-tags.txt"
-      - name: Launcher, reference, and importer tests
+      - name: Launcher and importer tests
         run: |
-          node --test tests/dev_launcher.test.mjs tests/navigation_references.test.mjs
+          node --test tests/dev_launcher.test.mjs
           $PY tests/obsidian_import_test.py
       # Windows runners provide MinGW-w64 gcc for CGO. The vendored server's
       # upstream tests assume POSIX permissions, so Windows runs the bundle's own.
       - name: Unit tests
         run: |
           packages=./...
-          if [ "$RUNNER_OS" = Windows ]; then packages="./internal/appconfig ./internal/atlaspolicy ./internal/client"; fi
+          if [ "$RUNNER_OS" = Windows ]; then packages="./internal/appconfig ./internal/atlaspolicy ./internal/atlasruntime ./internal/client"; fi
           CGO_ENABLED=1 go test -tags "$(cat build-tags.txt)" $packages
       - name: Build the binary
         run: |

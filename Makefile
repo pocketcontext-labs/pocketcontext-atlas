@@ -17,7 +17,7 @@ windows:
 		$(GOBUILD) -o bin/windows_amd64/pocketcontext-atlas.exe ./cmd/pocketcontext-atlas
 test:
 	CGO_ENABLED=1 go test -tags $(TAGS) ./...
-	node --test tests/dev_launcher.test.mjs tests/navigation_references.test.mjs
+	node --test tests/dev_launcher.test.mjs
 	python3 tests/obsidian_import_test.py
 # The repository and the binary must not contain the retired product name.
 names: build

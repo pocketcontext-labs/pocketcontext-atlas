@@ -270,10 +270,10 @@ The browser regression check uses synthetic data and a temporary UI copy. Instal
 | `internal/appconfig`, `internal/atlaspolicy` | runtime construction on `pocketcontext-core`, Atlas identity, public route allowlist, copy and OAuth page presentation |
 | `internal/client` | CLI commands, ingestion and extraction, search, lint, skill installation |
 | `internal/pocketcontext` | vendored server (SQL reads, search); see `VENDORED.md` |
-| `pb_hooks`, `pb_migrations` | schema and server-side rules |
+| `internal/atlasruntime` | compiled Go migration (`1800000000_initial.js`) and native Go hooks (spaces, integrity, properties, references, audit, run checks) |
 | `server.json` | SQL allowlist, limits and search index configuration |
 | `ui` | browser reader |
-| `embed.go` | embeds `pb_hooks`, `pb_migrations`, `server.json`, `ui/dist` and `skills/pocketcontext-atlas` |
+| `embed.go` | embeds `server.json`, `ui/dist` and `skills/pocketcontext-atlas` |
 | `skills/pocketcontext-atlas` | skill template (`SKILL.remote.md` for `skill --url`); `pocketcontext-atlas skill` fills in absolute paths |
 | `tests/e2e.py` | end-to-end test (standard-library Python) |
 | `tests/name_check.py` | name check of the repository and the binary |
