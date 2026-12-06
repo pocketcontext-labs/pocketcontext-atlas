@@ -6,7 +6,7 @@ import "fmt"
 // remote computer to install. It is the one place this pin lives: it must equal
 // the release workflow default (checked by TestClientReleaseMatchesRepositoryVersion)
 // and the pushed vX.Y.Z tag (checked by scripts/release.py metadata before publication).
-const clientRelease = "0.27.0"
+const clientRelease = "0.27.1"
 
 // The complete handoff is deliberately printable: the user pastes this one
 // prompt into the agent on their other computer. Invitation data is never code.
