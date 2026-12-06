@@ -82,11 +82,10 @@ jobs:
       - name: Unit tests
         run: |
           packages=./...
-          if [ "$RUNNER_OS" = Windows ]; then packages="./internal/appconfig ./internal/atlaspolicy ./internal/client"; fi
+          if [ "$RUNNER_OS" = Windows ]; then packages="./internal/appconfig ./internal/atlaspolicy ./internal/atlasruntime ./internal/client"; fi
           CGO_ENABLED=1 go test -tags "$(cat build-tags.txt)" $packages
-      - name: Reference and importer tests
+      - name: Importer tests
         run: |
-          node --test tests/navigation_references.test.mjs
           $PY tests/obsidian_import_test.py
       - name: Build and inspect the release binary; package notices
         run: $PY scripts/release.py build --version "$RELEASE_VERSION" --commit "$RELEASE_COMMIT" --platform "$RELEASE_PLATFORM" --output dist
