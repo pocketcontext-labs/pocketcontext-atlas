@@ -15,6 +15,8 @@ import sqlite3
 import subprocess
 import tempfile
 import time
+import zipfile
+import io
 
 
 DOMAIN = "atlas.example.test"
@@ -48,7 +50,7 @@ def check_manifest(binary, directory):
         "http_port": 8080, "hook_port": 8081,
         "health": "tcp", "hooks": ["suspend", "resume", "terminate"],
         "requires": ["persistent_volume", "verified_owner_email", "sign_in_email"],
-        "optional": ["s3_replica", "identity_login_v1"],
+        "optional": ["s3_replica", "platform_backup_v1", "identity_login_v1"],
         "minimum": {"memory_mib": 512, "cpu_quarters": 1, "disk_mib": 1024},
     }, "unexpected Drop manifest")
     invalid = subprocess.run([*args, "extra"], **options)
@@ -129,11 +131,13 @@ class Guest:
                 print(self.log.read().decode(errors="replace")[-1800:], flush=True)
             self.log.close()
 
-    def request(self, path, *, private=False, method="GET", auth=False, body=None):
+    def request(self, path, *, private=False, method="GET", auth=False, body=None, extra_headers=None):
         headers = {"Host": DOMAIN}
         if auth:
             headers["Authorization"] = "Bearer " + self.token
-        if body is not None:
+        if extra_headers:
+            headers.update(extra_headers)
+        if body is not None and not isinstance(body, (bytes, bytearray)):
             headers["Content-Type"] = "application/json"
             body = json.dumps(body)
         port = self.hooks if private else self.public
@@ -233,7 +237,33 @@ def check(binary, scratch):
         require(not unpacked_hooks, "unexpected unpacked pb_hooks cache in scratch")
         guest.until(lambda: guest.status()["replication_state"] == "ready", "filesystem replica")
         guest.control("/control/sync")
-    print("PASS first boot, public/private routing, Atlas authorization and durable sync", flush=True)
+        # Exercise platform_backup_v1 export, restore staging, supervisor restart and receipt verification.
+        code, archive = guest.request("/control/backup", private=True, auth=True)
+        require(code == 200 and len(archive) > 0, f"/control/backup returned {code}")
+        with zipfile.ZipFile(io.BytesIO(archive)) as zf:
+            manifest = json.loads(zf.read("manifest.json"))
+            require(manifest.get("format") == "drop-backup/v1" and manifest.get("app") == "atlas", f"unexpected backup manifest: {manifest}")
+            require("local/data.db" in zf.namelist(), "backup archive missing local/data.db")
+        job_id = "smoke-restore-job-1"
+        code, body = guest.request(
+            "/control/restore",
+            private=True,
+            method="POST",
+            auth=True,
+            body=archive,
+            extra_headers={"Content-Type": "application/zip", "X-Drop-Job": job_id, "X-Drop-Source-App": APP},
+        )
+        require(code == 202, f"/control/restore returned {code}: {body}")
+
+        def restore_applied():
+            st, raw = guest.request("/control/restore-status", private=True, auth=True, extra_headers={"X-Drop-Job": job_id})
+            return st == 200 and json.loads(raw).get("state") == "applied"
+
+        guest.until(restore_applied, "platform backup restore receipt")
+        guest.public_ok()
+        guest.atlas_routes()
+        require(durable_rows(source) == baseline, "platform restore changed owner or identity")
+    print("PASS first boot, public/private routing, Atlas authorization, durable sync and platform_backup_v1 round-trip", flush=True)
 
     # A legacy VM left a broken unpacked hook cache on its durable volume.
     # Recreate that condition and verify the Go binary ignores it cleanly.

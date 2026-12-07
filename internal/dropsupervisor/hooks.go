@@ -179,6 +179,10 @@ func (s *service) hook(w http.ResponseWriter, r *http.Request) {
 		respond(w, 401, map[string]string{"error": "unauthorized"})
 		return
 	}
+	if (r.Method == http.MethodGet && (r.URL.Path == "/control/backup" || r.URL.Path == "/control/restore-status")) || (r.Method == http.MethodPost && r.URL.Path == "/control/restore") {
+		s.backupHook(w, r)
+		return
+	}
 	if r.Method == "GET" && r.URL.Path == "/status" {
 		respond(w, 200, s.status())
 		return

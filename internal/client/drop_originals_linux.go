@@ -77,6 +77,9 @@ func reconcileDropOriginals(ctx context.Context, app core.App, p *appserver.Proj
 		}
 		return nil
 	}
+	if err := uploadPendingDropOriginals(ctx, app, objects); err != nil {
+		return err
+	}
 	if _, err := os.Stat(marker); err == nil && mode != "recovered" {
 		return nil
 	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -155,4 +158,37 @@ func reconcileOriginal(ctx context.Context, objects dropfiles.Objects, fs *files
 		return err
 	}
 	return objects.Put(ctx, digest, size, staging)
+}
+
+func uploadPendingDropOriginals(ctx context.Context, app core.App, objects dropfiles.Objects) error {
+	var hasPending int
+	if err := app.DB().NewQuery("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='_atlas_drop_pending_originals'").Row(&hasPending); err != nil || hasPending == 0 {
+		return err
+	}
+	var ids []string
+	if err := app.DB().NewQuery("SELECT source FROM _atlas_drop_pending_originals ORDER BY source").Column(&ids); err != nil {
+		return err
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	fs, err := app.NewFilesystem()
+	if err != nil {
+		return err
+	}
+	defer fs.Close()
+	fs.SetContext(ctx)
+	for _, id := range ids {
+		r, err := app.FindRecordById("sources", id)
+		if err != nil {
+			return fmt.Errorf("pending source %s: %w", id, err)
+		}
+		if err := reconcileOriginal(ctx, objects, fs, r, false); err != nil {
+			return fmt.Errorf("upload restored source %s: %w", id, err)
+		}
+		if _, err := app.DB().NewQuery("DELETE FROM _atlas_drop_pending_originals WHERE source={:id}").Bind(dbx.Params{"id": id}).Execute(); err != nil {
+			return err
+		}
+	}
+	return nil
 }

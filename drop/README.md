@@ -10,6 +10,10 @@ The workspace owner can open **Backups** in the Atlas reader to create a verifie
 
 The Linux/amd64 Drop guest (`pocketcontext-atlas-drop-linux-amd64`) and its third-party notices (`THIRD_PARTY_NOTICES-drop.txt`) are built and published directly from `pocketcontext-labs/pocketcontext-atlas` alongside the self-hosted release assets. All Drop-specific code is isolated behind `//go:build linux && atlas_drop`.
 
+## Portable platform backups
+
+Atlas declares `platform_backup_v1` in `drop.manifest/v1` (`optional`). The private hook listener serves `GET /control/backup` (returning a portable `drop-backup/v1` ZIP archive containing `manifest.json`, `local/data.db` with auth credentials scrubbed, and verified `sources` originals hydrated from local storage or S3), `POST /control/restore` (verifying and staging an incoming `drop-backup/v1` archive for `app: "atlas"`, rebinding `_atlas_drop_identity` and owner email, queueing S3 original backfill, and returning `202`), and `GET /control/restore-status` (reporting `200` once the job receipt is live in `_atlas_drop_restore_receipts`).
+
 ## Optional sign-in through Drop
 
 A registered workspace declares `identity_login_v1` in `drop.manifest/v1` (`optional`) so Drop 0.26.0+ provides the public issuer configuration through `POCKETCONTEXT_IDENTITY_LOGIN` and offers **Sign in with Drop** beside its email code. The app uses that configuration only for federated sign-in. Existing sessions and email-code sign-in continue to work without a connection to the control plane.
