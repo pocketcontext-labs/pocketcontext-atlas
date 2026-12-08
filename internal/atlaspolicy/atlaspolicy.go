@@ -142,8 +142,8 @@ var Legacy = appserver.LegacySchema{
 
 // Observe lists the diagnostic labels; anything else is reported as unknown.
 var Observe = mcpobserve.Policy{
-	Tools:     strings.Fields("whoami schema query search search_sources get new_id create update batch list_spaces create_space rename_space archive_space restore_space default_space set_default_space ingest_text ingest_file extract pending original passages get_page lint stage check_run publish stage_home"),
-	APIRoutes: strings.Fields(`/api/context/schema /api/context/query /api/context/search /api/spaces/default /api/batch /api/files/token /api/files/sources/{id}/{filename} /api/pocketcontext/runs/{id}/check /api/collections/{collection}/records /api/collections/{collection}/records/{id}`),
+	Tools:     strings.Fields("whoami schema query search search_sources get new_id create update batch list_spaces create_space rename_space archive_space restore_space default_space set_default_space ingest_text ingest_file extract pending original passages get_page lint stage check_run publish stage_home custom_domain_get"),
+	APIRoutes: strings.Fields(`/api/context/schema /api/context/query /api/context/search /api/spaces/default /api/batch /api/files/token /api/files/sources/{id}/{filename} /api/pocketcontext/runs/{id}/check /api/collections/{collection}/records /api/collections/{collection}/records/{id} /api/drop/custom-domain`),
 }
 
 // HostedRequestCost reserves the server's maximum batch size before any

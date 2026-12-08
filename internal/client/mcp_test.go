@@ -90,7 +90,7 @@ func TestMCPToolAnnotations(t *testing.T) {
 		"search_sources": true, "get": true, "new_id": true,
 		"list_spaces": true, "default_space": true, "pending": true,
 		"original": true, "passages": true, "get_page": true,
-		"lint": true, "check_run": true,
+		"lint": true, "check_run": true, "custom_domain_get": true,
 		"create": false, "update": false, "batch": false,
 		"create_space": false, "rename_space": false, "archive_space": false,
 		"restore_space": false, "set_default_space": false,

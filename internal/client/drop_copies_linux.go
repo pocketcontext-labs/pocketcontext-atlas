@@ -30,6 +30,8 @@ func dropPolicy() appserver.Policy {
 				return method == http.MethodGet || method == http.MethodPost
 			case "/api/workspace/copies/restore":
 				return method == http.MethodPost
+			case "/api/drop/custom-domain":
+				return method == http.MethodGet
 			default:
 				return allowed(method, path)
 			}

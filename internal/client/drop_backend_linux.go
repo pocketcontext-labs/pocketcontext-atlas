@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"strings"
 
 	"ganigeorgiev.com/pocketbase/dbx"
+	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pocketcontext-labs/pocketcontext-atlas/internal/appconfig"
 	"github.com/pocketcontext-labs/pocketcontext-core/appserver"
@@ -67,6 +69,12 @@ func serveDropBackend(ctx context.Context, mode string, submitCode func(string) 
 		if err := registerWorkspaceCopies(e, p, appID); err != nil {
 			return err
 		}
+		e.Router.GET("/api/drop/custom-domain", func(re *core.RequestEvent) error {
+			return re.JSON(http.StatusOK, map[string]any{
+				"hostname":   strings.ToLower(strings.TrimSuffix(strings.TrimSpace(os.Getenv("DROP_CUSTOM_DOMAIN")), ".")),
+				"manage_url": strings.TrimSpace(os.Getenv("DROP_APP_MANAGE_URL")),
+			})
+		}).Bind(apis.RequireAuth())
 		if onStart != nil {
 			return onStart(e, p)
 		}
@@ -123,9 +131,17 @@ func serveDropBackend(ctx context.Context, mode string, submitCode func(string) 
 	if err != nil {
 		return err
 	}
+	customDomain := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(os.Getenv("DROP_CUSTOM_DOMAIN")), "."))
+	var additionalDomains []string
+	if customDomain != "" && !strings.EqualFold(customDomain, domain) {
+		additionalDomains = []string{customDomain}
+		if identityLogin != nil {
+			identityLogin.AdditionalRedirectURLs = append(identityLogin.AdditionalRedirectURLs, "https://"+customDomain+"/")
+		}
+	}
 	return appserver.ServeContext(ctx, p, appserver.ServeOptions{
 		Hosted: true, Headless: true, MCP: true, MCPHandler: newMCPHandler,
-		HTTPSDomain: domain, HostedHTTPAddress: addr, HostedProxy: proxy,
+		HTTPSDomain: domain, AdditionalDomains: additionalDomains, HostedHTTPAddress: addr, HostedProxy: proxy,
 		HostedConfig: &appserver.HostedConfig{
 			IdentityLogin:     identityLogin,
 			IdentityLoginPath: "/api/drop/sign-in",

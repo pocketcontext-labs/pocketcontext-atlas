@@ -13,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -267,6 +268,10 @@ func addMCPTool[I mcpInput](server *mcp.Server, api http.Handler, name, descript
 		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(raw)}}}, nil, nil
 	})
 }
+
+type mcpEmpty struct{}
+
+func (mcpEmpty) selectedSpace() string { return "" }
 
 type mcpQuery struct {
 	mcpSpace
@@ -560,6 +565,12 @@ func addMCPTools(s *mcp.Server, api http.Handler) {
 		}
 		fields["expected_revision"] = a.ExpectedRevision
 		return c.Must("PATCH", records("ingestion_runs", a.Run), fields)
+	})
+	addMCPTool(s, api, "custom_domain_get", "Read this workspace's active Drop custom domain and Drop management link.", true, func(_ *Client, _ mcpEmpty) (any, error) {
+		return map[string]any{
+			"hostname":   strings.ToLower(strings.TrimSuffix(strings.TrimSpace(os.Getenv("DROP_CUSTOM_DOMAIN")), ".")),
+			"manage_url": strings.TrimSpace(os.Getenv("DROP_APP_MANAGE_URL")),
+		}, nil
 	})
 }
 
