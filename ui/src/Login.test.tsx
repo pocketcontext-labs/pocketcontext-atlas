@@ -24,6 +24,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   pb.authStore.clear();
   localStorage.clear();
+  sessionStorage.clear();
   history.replaceState(null, "", "/");
 });
 
@@ -346,4 +347,62 @@ it("returns to the original workspace view after Drop sign-in", async () => {
   await waitFor(() => expect(signIn).toHaveBeenCalledExactlyOnceWith("synthetic-code", "synthetic-state"));
   expect(location.hash).toBe("#/saved-view");
   expect(sessionStorage.getItem(key)).toBeNull();
+});
+
+describe("already-authenticated Drop SSO callback cleanup", () => {
+  const dropReturnKey = "pocketcontext.reader.dropReturn";
+  const fakeToken = () =>
+    `e30.${btoa(JSON.stringify({ exp: 4102444800, type: "auth" }))}.sig`;
+  const signIn = () =>
+    pb.authStore.save(fakeToken(), {
+      id: "synthetic",
+      collectionName: "users",
+    } as never);
+
+  beforeEach(() => {
+    vi.spyOn(api, "listSpaces").mockReturnValue(new Promise(() => {}));
+    vi.spyOn(api, "watchPublications").mockResolvedValue(() => {});
+  });
+
+  it("strips #code=...&state=... on initial mount using stored dropReturn", async () => {
+    signIn();
+    const loginWithDrop = vi.spyOn(api, "loginWithDrop").mockResolvedValue(undefined);
+    sessionStorage.setItem(
+      dropReturnKey,
+      JSON.stringify({ hash: "#/saved-view", expires: Date.now() + 60_000 }),
+    );
+    history.replaceState(null, "", "/#code=synthetic-code&state=synthetic-state");
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    await waitFor(() => expect(location.hash).toBe("#/saved-view"));
+    expect(sessionStorage.getItem(dropReturnKey)).toBeNull();
+    expect(loginWithDrop).not.toHaveBeenCalled();
+  });
+
+  it("falls back to #/ on initial mount and on hashchange when dropReturn is absent", async () => {
+    signIn();
+    const loginWithDrop = vi.spyOn(api, "loginWithDrop").mockResolvedValue(undefined);
+    history.replaceState(null, "", "/#code=first-code&state=first-state");
+    render(<App />);
+    await waitFor(() => expect(location.hash).toBe("#/"));
+    expect(loginWithDrop).not.toHaveBeenCalled();
+
+    sessionStorage.setItem(
+      dropReturnKey,
+      JSON.stringify({ hash: "#/after-hashchange", expires: Date.now() + 60_000 }),
+    );
+    history.replaceState(null, "", "/#code=second-code&state=second-state");
+    fireEvent(window, new HashChangeEvent("hashchange"));
+    await waitFor(() => expect(location.hash).toBe("#/after-hashchange"));
+    expect(sessionStorage.getItem(dropReturnKey)).toBeNull();
+    expect(loginWithDrop).not.toHaveBeenCalled();
+
+    history.replaceState(null, "", "/#code=third-code&state=third-state");
+    fireEvent(window, new HashChangeEvent("hashchange"));
+    await waitFor(() => expect(location.hash).toBe("#/"));
+    expect(loginWithDrop).not.toHaveBeenCalled();
+  });
 });

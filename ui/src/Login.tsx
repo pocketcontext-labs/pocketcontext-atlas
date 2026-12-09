@@ -39,7 +39,13 @@ function rememberDropReturn() {
   }
 }
 
-function takeDropReturn(): string {
+export function hasDropCallbackHash(hash = location.hash): boolean {
+  if (!hash || hash.startsWith("#/")) return false;
+  const query = new URLSearchParams(hash.slice(1));
+  return Boolean(query.get("code") && query.get("state"));
+}
+
+export function takeDropReturn(): string {
   try {
     const saved = sessionStorage.getItem(dropReturnKey);
     sessionStorage.removeItem(dropReturnKey);

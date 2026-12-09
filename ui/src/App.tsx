@@ -1,5 +1,9 @@
 import WorkspaceBackupMenu from "./WorkspaceBackupMenu";
-import Login, { readEmailLoginLink } from "./Login";
+import Login, {
+  hasDropCallbackHash,
+  readEmailLoginLink,
+  takeDropReturn,
+} from "./Login";
 import Brand from "./Brand";
 import {
   browserNavigation,
@@ -161,6 +165,7 @@ function SigninStatus({ onRetry }: { onRetry?: () => void }) {
 export default function App() {
   const [emailLink, setEmailLink] = useState(readEmailLoginLink);
   const [signinHash, setSigninHash] = useState(currentSigninHash);
+  const [dropCallback, setDropCallback] = useState(() => hasDropCallbackHash());
   const [authenticated, setAuthenticated] = useState(pb.authStore.isValid);
   const [returning, setReturning] = useState(false);
   const [checkFailed, setCheckFailed] = useState(false);
@@ -171,6 +176,7 @@ export default function App() {
       const next = readEmailLoginLink();
       if (next) setEmailLink(next);
       setSigninHash(currentSigninHash());
+      setDropCallback(hasDropCallbackHash());
     };
     window.addEventListener("hashchange", receiveLink);
     return () => window.removeEventListener("hashchange", receiveLink);
@@ -200,6 +206,20 @@ export default function App() {
     history.replaceState(null, "", location.pathname + location.search + "#/");
     setSigninHash("");
   }, [signinHash, oauthTarget]);
+  // Drop SSO returns to #code=...&state=... even when the browser already has
+  // a valid session; strip the callback fragment before mounting the reader so
+  // it is never read as a page slug.
+  useEffect(() => {
+    if (!authenticated || !dropCallback) return;
+    if (hasDropCallbackHash()) {
+      history.replaceState(
+        null,
+        "",
+        location.pathname + location.search + (takeDropReturn() || "#/"),
+      );
+    }
+    setDropCallback(false);
+  }, [authenticated, dropCallback]);
   // The local token only looks valid until the server agrees. Without this check
   // a rejected token would bounce between consent and this route. Rejection
   // clears the session, which renders the login form below.
@@ -253,6 +273,7 @@ export default function App() {
     ) : (
       <Login />
     );
+  if (authenticated && dropCallback) return null;
   // Remount every private view when the identity changes, including child caches.
   return <Reader key={session} />;
 }
