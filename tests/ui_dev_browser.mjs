@@ -213,8 +213,8 @@ try {
   const embeddedContext = await browser.newContext();
   const embeddedPage = await embeddedContext.newPage();
   await embeddedPage.goto(origin);
-  await embeddedPage.locator('.product-brand img').evaluate(async image => { await image.decode(); });
-  assert(await embeddedPage.locator('.product-brand img').evaluate(image => image.naturalWidth > 0), 'embedded logo must render under the production security policy');
+  await embeddedPage.locator('.product-brand svg').waitFor();
+  assert(await embeddedPage.locator('.product-brand svg').evaluate(svg => svg.getBoundingClientRect().width > 0), 'embedded logo must render under the production security policy');
   const embeddedSignIn = await cli(['open', '--no-browser']);
   await embeddedPage.goto(embeddedSignIn.signInLink);
   await embeddedPage.getByRole('button', { name: 'Sign out' }).waitFor();

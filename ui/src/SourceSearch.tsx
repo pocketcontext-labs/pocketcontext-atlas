@@ -10,6 +10,7 @@ import {
 import { highlightSearchText, searchExcerpt } from "./searchText";
 import { AgentTextLabel } from "./EvidenceExcerpt";
 import { isAgentText } from "./sourceRanges";
+import { Button } from "./components/ui/primitives";
 
 function Highlight({ text, query }: { text: string; query: string }) {
   return highlightSearchText(text, query).map((part, n) =>
@@ -22,6 +23,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
     ),
   );
 }
+
 export default function SourceSearch({
   space,
   query,
@@ -44,6 +46,7 @@ export default function SourceSearch({
     resultScope.current.space === space &&
     resultScope.current.query === query &&
     resultScope.current.epoch === epoch;
+
   useEffect(
     () =>
       pb.authStore.onChange(() => {
@@ -55,6 +58,7 @@ export default function SourceSearch({
       }),
     [],
   );
+
   useEffect(() => {
     const own = ++request.current;
     resultScope.current = { space, query, epoch };
@@ -89,6 +93,7 @@ export default function SourceSearch({
       request.current++;
     };
   }, [space, query, epoch, retry, visible]);
+
   const more = async () => {
     if (!result || busy) return;
     const own = ++request.current;
@@ -111,7 +116,6 @@ export default function SourceSearch({
       setResult({ ...next, hits: [...result.hits, ...next.hits] });
     } catch (reason) {
       if (request.current !== own) return;
-      // Never leave previously loaded private results visible after denied access.
       if (
         reason instanceof SearchChangedError ||
         (reason instanceof SourceSearchUnavailableError &&
@@ -128,57 +132,86 @@ export default function SourceSearch({
       if (request.current === own) setBusy(false);
     }
   };
+
   const shown = matchesScope ? result : null;
+
   return (
     <section
-      className="search-view source-search"
+      className="source-search space-y-5"
       hidden={!visible}
       aria-label="Source search results"
       aria-busy={busy}
     >
-      <div className="page-eyebrow">SOURCE EVIDENCE</div>
-      <h1 className="page-title">Source search results</h1>
-      <p className="page-summary">
-        Matches for “{query}” in source metadata and extracted text, including
-        uncited sources.
-      </p>
+      <header className="space-y-1.5">
+        <span className="pc-chip pc-chip--accent uppercase tracking-wider">
+          Source evidence
+        </span>
+        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight m-0">
+          Source search results
+        </h1>
+        <p className="text-sm sm:text-base text-[var(--pc-text-muted)] m-0">
+          Matches for “{query}” in source metadata and extracted text, including
+          uncited sources.
+        </p>
+      </header>
+
       {visible && <SourceSearchForm term={query} />}
-      <p className="search-status" role="status">
+
+      <p
+        className="text-xs font-medium text-[var(--pc-text-muted)] m-0 tabular-nums"
+        role="status"
+      >
         {busy
           ? "Searching…"
           : shown
             ? `${shown.hits.length}${shown.hasMore ? "+" : ""} sources`
             : ""}
       </p>
+
       {error && (
-        <div role="alert" className="search-error">
-          {error}{" "}
-          <button
+        <div
+          role="alert"
+          className="pc-card p-4 bg-[var(--pc-danger-soft)] text-[var(--pc-danger)] flex items-center justify-between gap-3 flex-wrap text-sm"
+        >
+          <span>{error}</span>
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => {
               if (shown && !changed) void more();
               else setRetry((n) => n + 1);
             }}
           >
             {changed ? "Restart search" : "Retry search"}
-          </button>
+          </Button>
         </div>
       )}
+
       {shown && !shown.hits.length && (
-        <p>No sources match. Try fewer or different words.</p>
+        <p className="pc-card p-6 text-center text-sm text-[var(--pc-text-muted)] m-0">
+          No sources match. Try fewer or different words.
+        </p>
       )}
-      <ol className="search-results">
+
+      <ol className="search-results space-y-3 list-none p-0 m-0">
         {shown?.hits.map((hit) => (
-          <li key={hit.id}>
-            <span className="page-eyebrow">
-              {hit.passage ? "EXTRACTED PASSAGE" : "SOURCE METADATA"}
-            </span>
-            {hit.passage && isAgentText(hit) && <AgentTextLabel />}
-            <h2>
-              <a href={sourceSearchHitHref(space, hit)} aria-label={hit.title}>
+          <li key={hit.id} className="pc-card p-4 space-y-1.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="pc-chip pc-chip--neutral uppercase tracking-wider">
+                {hit.passage ? "EXTRACTED PASSAGE" : "SOURCE METADATA"}
+              </span>
+              {hit.passage && isAgentText(hit) && <AgentTextLabel />}
+            </div>
+            <h2 className="text-base font-semibold m-0">
+              <a
+                href={sourceSearchHitHref(space, hit)}
+                aria-label={hit.title}
+                className="text-[var(--pc-text)] hover:text-[var(--pc-accent)] hover:underline no-underline"
+              >
                 <Highlight text={hit.title} query={query} />
               </a>
             </h2>
-            <p className="search-excerpt">
+            <p className="search-excerpt line-clamp-3 text-sm text-[var(--pc-text-muted)] m-0 leading-relaxed">
               <Highlight
                 text={searchExcerpt(
                   hit.excerpt ||
@@ -189,18 +222,23 @@ export default function SourceSearch({
                 query={query}
               />
             </p>
-            {hit.locator && <small>{hit.locator}</small>}
+            {hit.locator && (
+              <small className="block text-xs text-[var(--pc-text-muted)]">
+                {hit.locator}
+              </small>
+            )}
           </li>
         ))}
       </ol>
+
       {shown?.hasMore && !error && (
-        <button
-          className="secondary-button"
+        <Button
+          variant="secondary"
           disabled={busy}
           onClick={() => void more()}
         >
           Load more results
-        </button>
+        </Button>
       )}
     </section>
   );

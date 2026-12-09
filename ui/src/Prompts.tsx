@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Copy, Download, Eye, X } from "lucide-react";
 import { api, query, sessionGeneration } from "./api";
 import {
   catalogHref,
@@ -9,6 +10,7 @@ import {
 import { pageHref } from "./Markdown";
 import { propertyLabel, propertyText } from "./Properties";
 import type { PageSummary, Source } from "./types";
+import { Button } from "./components/ui/primitives";
 
 const fields = [
   "purpose",
@@ -18,10 +20,12 @@ const fields = [
   "approval_boundaries",
   "last_validated_at",
 ];
+
 const list = (page: PageSummary, key: string): string[] =>
   Array.isArray(page.properties?.[key])
     ? (page.properties[key] as string[])
     : [];
+
 export function filterPrompts(pages: PageSummary[], state: CatalogState) {
   const terms = state.query
     .toLocaleLowerCase()
@@ -54,6 +58,7 @@ export function filterPrompts(pages: PageSummary[], state: CatalogState) {
         (state.sort === "-title" ? -1 : 1),
     );
 }
+
 export async function decodePrompt(
   bytes: ArrayBuffer,
   expectedHash: string,
@@ -64,11 +69,11 @@ export async function decodePrompt(
   ).join("");
   if (hash !== expectedHash)
     throw new Error("Original checksum does not match. Prompt unavailable.");
-  // Preserve a leading UTF-8 BOM in copied text as well as downloaded bytes.
   return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
     bytes,
   );
 }
+
 const maxPromptBytes = 8 * 1024 * 1024;
 export function portableMarkdown(body: string) {
   if (
@@ -85,6 +90,7 @@ export function portableMarkdown(body: string) {
     throw new Error("Prompt exceeds the 8 MiB preview limit.");
   return bytes;
 }
+
 export async function readPromptBytes(
   response: Response,
 ): Promise<ArrayBuffer> {
@@ -114,6 +120,7 @@ export async function readPromptBytes(
   }
   return bytes.buffer;
 }
+
 export async function loadPrompt(
   page: PageSummary,
   publication: string,
@@ -157,6 +164,7 @@ export async function loadPrompt(
   if (generation !== sessionGeneration) throw new Error("Session changed.");
   return { text, bytes: new Uint8Array(bytes) };
 }
+
 function PromptPreview({
   page,
   publication,
@@ -171,6 +179,7 @@ function PromptPreview({
   > | null>(null);
   const [status, setStatus] = useState("");
   const epoch = useRef(0);
+
   useEffect(() => {
     epoch.current++;
     setResult(null);
@@ -179,6 +188,7 @@ function PromptPreview({
       epoch.current++;
     };
   }, [page.id, publication, space]);
+
   const preview = async () => {
     const active = ++epoch.current;
     setResult(null);
@@ -196,6 +206,7 @@ function PromptPreview({
         );
     }
   };
+
   const copy = async () => {
     const active = epoch.current;
     try {
@@ -206,6 +217,7 @@ function PromptPreview({
         setStatus("Clipboard unavailable. Download the prompt instead.");
     }
   };
+
   const download = () => {
     const url = URL.createObjectURL(
       new Blob([new Uint8Array(result!.bytes)], {
@@ -218,31 +230,59 @@ function PromptPreview({
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
+
   return (
-    <div className="prompt-preview">
-      <button onClick={() => void preview()}>Preview prompt</button>
+    <div className="pt-3 border-t border-[var(--pc-border)] space-y-3">
+      <div className="flex items-center gap-2 flex-wrap">
+        <Button variant="secondary" size="sm" onClick={() => void preview()}>
+          <Eye size={13} aria-hidden="true" />
+          Preview prompt
+        </Button>
+        {result && (
+          <>
+            <Button variant="primary" size="sm" onClick={() => void copy()}>
+              <Copy size={13} aria-hidden="true" />
+              Copy prompt
+            </Button>
+            <Button variant="secondary" size="sm" onClick={download}>
+              <Download size={13} aria-hidden="true" />
+              Download prompt
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                epoch.current++;
+                setResult(null);
+                setStatus("");
+              }}
+            >
+              <X size={13} aria-hidden="true" />
+              Close preview
+            </Button>
+          </>
+        )}
+      </div>
+
       {result && (
-        <>
-          <pre tabIndex={0} aria-label={`Prompt text: ${page.title}`}>
-            {result.text}
-          </pre>
-          <button onClick={() => void copy()}>Copy prompt</button>{" "}
-          <button onClick={download}>Download prompt</button>{" "}
-          <button
-            onClick={() => {
-              epoch.current++;
-              setResult(null);
-              setStatus("");
-            }}
-          >
-            Close preview
-          </button>
-        </>
+        <pre
+          tabIndex={0}
+          aria-label={`Prompt text: ${page.title}`}
+          className="source-text max-h-[360px] overflow-y-auto"
+        >
+          {result.text}
+        </pre>
       )}
-      {status && <p role="status">{status}</p>}
+
+      {status && (
+        <p role="status" className="text-xs text-[var(--pc-accent)] m-0">
+          {status}
+        </p>
+      )}
     </div>
   );
 }
+
 export default function Prompts({
   pages,
   state,
@@ -270,30 +310,41 @@ export default function Prompts({
   );
   const matches = filterPrompts(pages, state),
     rows = matches.slice(state.offset, state.offset + 50);
+
   return (
-    <section className="catalog-page" aria-label="Prompts catalog">
-      <div className="page-eyebrow">PUBLISHED CATALOG</div>
-      <h1 className="page-title">Prompts</h1>
-      <p className="page-summary">
-        Reusable prompts with their requirements and approval boundaries.
-        Preview, copy or download the exact text; review it before use.
-      </p>
-      <nav className="catalog-tabs" aria-label="Catalogs">
+    <section className="catalog-page space-y-5" aria-label="Prompts catalog">
+      <header className="space-y-1.5">
+        <span className="pc-chip pc-chip--accent uppercase tracking-wider">
+          Published catalog
+        </span>
+        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight m-0">
+          Prompts
+        </h1>
+        <p className="text-sm sm:text-base text-[var(--pc-text-muted)] m-0">
+          Reusable prompts with their requirements and approval boundaries.
+          Preview, copy or download the exact text; review it before use.
+        </p>
+      </header>
+
+      <nav className="pc-tabs-list" aria-label="Catalogs">
         {catalogTypes.map((type) => (
           <a
             key={type}
             href={catalogHref({ type }, publication)}
             aria-current={type === "prompt" ? "page" : undefined}
+            className="pc-tabs-tab"
           >
             {catalogLabels[type]}
           </a>
         ))}
       </nav>
-      <div className="catalog-filters">
-        <label>
-          Search prompts
+
+      <div className="pc-card p-4 flex flex-wrap items-end gap-3">
+        <label className="flex-1 min-w-[180px] space-y-1 text-xs font-medium text-[var(--pc-text-muted)]">
+          <span>Search prompts</span>
           <input
             type="search"
+            className="pc-input"
             value={state.query}
             onChange={(e) => update({ query: e.target.value })}
           />
@@ -304,9 +355,13 @@ export default function Prompts({
             ["requiredSkill", "required_skills", "Required skill"],
           ] as const
         ).map(([key, prop, label]) => (
-          <label key={key}>
-            {label}
+          <label
+            key={key}
+            className="min-w-[150px] space-y-1 text-xs font-medium text-[var(--pc-text-muted)]"
+          >
+            <span>{label}</span>
             <select
+              className="pc-select"
               aria-label={label}
               value={state[key] || ""}
               onChange={(e) => update({ [key]: e.target.value })}
@@ -326,9 +381,10 @@ export default function Prompts({
             </select>
           </label>
         ))}
-        <label>
-          Sort
+        <label className="min-w-[130px] space-y-1 text-xs font-medium text-[var(--pc-text-muted)]">
+          <span>Sort</span>
           <select
+            className="pc-select"
             aria-label="Sort"
             value={state.sort}
             onChange={(e) => update({ sort: e.target.value })}
@@ -337,38 +393,70 @@ export default function Prompts({
             <option value="-title">Name ↓</option>
           </select>
         </label>
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={() =>
             update({ query: "", targetAgent: "", requiredSkill: "" })
           }
         >
+          <X size={13} aria-hidden="true" />
           Clear filters
-        </button>
+        </Button>
       </div>
-      <p role="status">
+
+      <p
+        role="status"
+        className="text-xs font-medium text-[var(--pc-text-muted)] m-0 tabular-nums"
+      >
         {matches.length} {matches.length === 1 ? "prompt" : "prompts"}
         {rows.length
           ? ` · ${state.offset + 1}–${Math.min(state.offset + 50, matches.length)}`
           : ""}
       </p>
-      {!matches.length && <p>No matching prompts in this publication.</p>}
+
+      {!matches.length && (
+        <p className="pc-card p-6 text-center text-sm text-[var(--pc-text-muted)] m-0">
+          No matching prompts in this publication.
+        </p>
+      )}
+
       {!!matches.length && !rows.length && (
-        <a href={catalogHref({ ...state, offset: 0 }, publication)}>
+        <a
+          href={catalogHref({ ...state, offset: 0 }, publication)}
+          className="text-sm text-[var(--pc-accent)] font-medium hover:underline"
+        >
           Return to first page
         </a>
       )}
-      <div className="repository-document-list">
+
+      <div className="space-y-4">
         {rows.map((page) => (
-          <article className="repository-document" key={page.id}>
-            <h2>
-              <a href={pageHref(page.slug, publication)}>{page.title}</a>
-            </h2>
-            <p>{page.summary}</p>
-            <dl>
+          <article className="pc-card p-4 sm:p-5 space-y-3" key={page.id}>
+            <div className="space-y-1">
+              <h2 className="text-base font-semibold m-0">
+                <a
+                  href={pageHref(page.slug, publication)}
+                  className="text-[var(--pc-text)] hover:text-[var(--pc-accent)] hover:underline no-underline"
+                >
+                  {page.title}
+                </a>
+              </h2>
+              {page.summary && (
+                <p className="text-sm text-[var(--pc-text-muted)] m-0">
+                  {page.summary}
+                </p>
+              )}
+            </div>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-2 text-xs m-0">
               {fields.map((field) => (
-                <div key={field}>
-                  <dt>{propertyLabel(field)}</dt>
-                  <dd>{propertyText(page.properties?.[field])}</dd>
+                <div key={field} className="space-y-0.5">
+                  <dt className="text-[var(--pc-text-muted)] font-medium">
+                    {propertyLabel(field)}
+                  </dt>
+                  <dd className="m-0 text-[var(--pc-text)]">
+                    {propertyText(page.properties?.[field])}
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -382,9 +470,11 @@ export default function Prompts({
           </article>
         ))}
       </div>
-      <nav className="catalog-pagination" aria-label="Catalog pagination">
+
+      <nav className="flex items-center gap-2" aria-label="Catalog pagination">
         {state.offset > 0 && (
           <a
+            className="pc-btn pc-btn--secondary pc-btn--sm"
             href={catalogHref(
               { ...state, offset: Math.max(0, state.offset - 50) },
               publication,
@@ -395,6 +485,7 @@ export default function Prompts({
         )}
         {state.offset + 50 < matches.length && (
           <a
+            className="pc-btn pc-btn--secondary pc-btn--sm"
             href={catalogHref(
               { ...state, offset: state.offset + 50 },
               publication,

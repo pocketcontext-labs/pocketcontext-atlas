@@ -75,8 +75,13 @@ func Register(app core.App) {
 
 	// Routes
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
+		if err := readerIcons(se); err != nil {
+			return err
+		}
 		se.Router.GET("/api/spaces/default", defaultSpaceRequest).Bind(apis.RequireAuth("users"))
 		se.Router.GET("/api/pocketcontext/runs/{id}/check", runCheckRequest).Bind(apis.RequireAuth("users"))
+		se.Router.GET("/api/mcp/redirect-exceptions", mcpRedirectExceptionsGetRequest).Bind(apis.RequireAuth("users"))
+		se.Router.POST("/api/mcp/redirect-exceptions", mcpRedirectExceptionsUpdateRequest).Bind(apis.RequireAuth("users"))
 		return se.Next()
 	})
 }

@@ -37,9 +37,8 @@ async function checkLayout(page,name,fonts=true){
 try{
  const reader=await context.newPage();reader.on('pageerror',e=>problems.push(e.message));
  await reader.goto(origin+'/oauth/connections');
- // Atlas has no connected-apps view, so Core's page stays, in Atlas's style.
- assert.equal(reader.url(),origin+'/oauth/connections');
- await reader.getByText('Sign in to the reader in this browser first, then return here.',{exact:true}).waitFor();
+ // Browser visits to /oauth/connections redirect into Atlas's Connect & MCP view.
+ await reader.waitForURL(origin+'/#/connect');
  const call=async(path,body,token='',form=false)=>reader.evaluate(async({path,body,token,form})=>{
   const response=await fetch(path,{method:'POST',headers:{'Content-Type':form?'application/x-www-form-urlencoded':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:form?new URLSearchParams(body).toString():JSON.stringify(body)});
   return {status:response.status,data:await response.json()};
@@ -63,7 +62,7 @@ try{
  await login.waitFor();assert.equal(await allow.count(),0);assert.equal(await cancel.count(),0);
  assert.equal(await login.getAttribute('href'),'/#/signin?next='+encodeURIComponent('/oauth/authorize?'+params));
  assert.equal(await consent.getByText('open the reader').count(),0);
- assert.equal(await consent.getByRole('link',{name:'Manage connected apps',exact:true}).getAttribute('href'),'/oauth/connections');
+ assert.equal(await consent.getByRole('link',{name:'Manage connected apps',exact:true}).getAttribute('href'),'/#/connect');
  await checkLayout(consent,'consent-signed-out');
  // A token that looks valid locally but the server rejects: Allow reveals Log in,
  // and the reader shows its form instead of bouncing back to consent.
@@ -96,10 +95,12 @@ try{
  assert.equal(tokens.status,200);
  assert.equal((await call('/mcp',{},tokens.data.access_token)).status,200);
  await reader.goto(origin+'/oauth/connections');
- await reader.getByRole('button',{name:'Revoke access',exact:true}).waitFor();
- await checkLayout(reader,'connections');
- await reader.getByRole('button',{name:'Revoke access',exact:true}).click();
- await reader.getByText('Access revoked.',{exact:true}).waitFor();
+ await reader.waitForURL(origin+'/#/connect');
+ await reader.getByRole('button',{name:'Disconnect',exact:true}).waitFor();
+ await checkLayout(reader,'connections',false);
+ reader.once('dialog',d=>d.accept());
+ await reader.getByRole('button',{name:'Disconnect',exact:true}).click();
+ await reader.getByText('No apps connected yet.',{exact:true}).waitFor();
  assert.equal((await call('/mcp',{},tokens.data.access_token)).status,401);
  assert.equal((await call('/oauth/token',{grant_type:'refresh_token',client_id:client,refresh_token:tokens.data.refresh_token,resource:origin+'/mcp'},'',true)).status,400);
  // Capture Chromium's native-scheme navigation request. No OS handler is

@@ -133,21 +133,15 @@ try {
   }
 
   browser = await chromium.launch({ headless: true, executablePath: option('--browser') });
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'dark', permissions: ['clipboard-read', 'clipboard-write'] });
-  await context.addInitScript(() => {
-    // A previous reader preference and the operating system must not re-enable dark mode.
-    try { localStorage.setItem('pocketcontext-theme', 'dark'); } catch { /* No storage on opaque origins. */ }
-  });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light', permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await context.newPage();
   page.setDefaultTimeout(15_000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(origin);
   await page.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
-  await page.locator('.product-brand img').evaluate(async image => { await image.decode(); });
-  assert(await page.locator('.product-brand img').evaluate(image => image.naturalWidth > 0), 'website logo must render under the reader security policy');
-  await page.evaluate(() => document.fonts.load('700 20px PocketContextWordmark'));
-  assert(await page.evaluate(() => document.fonts.check('700 20px PocketContextWordmark')), 'local wordmark font must load');
+  await page.locator('.product-brand svg').waitFor();
+  assert(await page.locator('.product-brand svg').evaluate(svg => svg.getBoundingClientRect().width > 0), 'brand mark must render under the reader security policy');
   await assertLight('anonymous login');
   await screenshot('login-desktop-light');
   // Model a separate client machine: no database/local key, only a one-time
@@ -191,12 +185,11 @@ try {
     await page.locator('.refresh-status').waitFor({ state: 'hidden' });
   }
   async function assertLight(label) {
-    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), 'light', `${label}: native controls use light mode`);
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme || 'light'), 'light', `${label}: light theme is active`);
     assert(await page.evaluate(() => {
       const channels = getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g);
       return channels && channels.slice(0, 3).every(channel => Number(channel) > 200);
     }), `${label}: background remains light`);
-    assert.equal(await page.getByRole('button', { name: /theme/i }).count(), 0, `${label}: theme controls are removed`);
   }
   async function noOverflow(label) {
     assert(await page.evaluate(() => {

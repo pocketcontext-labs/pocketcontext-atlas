@@ -1,12 +1,14 @@
 import { spaceLink } from "./spaceLinks";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { ChevronRight, Copy, Download, FileText, Link2 } from "lucide-react";
 import { api, pb, query } from "./api";
 import { AgentTextSource } from "./AgentTextSource";
 import { EvidenceExcerpt } from "./EvidenceExcerpt";
 import { SourceContent } from "./SourceContent";
 import type { Passage, Source } from "./types";
-import "./evidence.css";
+import { Button } from "./components/ui/primitives";
+import { toast } from "./components/ui/toast";
 
 export type EvidenceCollection = "sources" | "passages";
 export function evidenceHref(
@@ -26,6 +28,7 @@ export function evidenceHref(
     `#/${collection}/${encodeURIComponent(id)}${params.size ? `?${params}` : ""}`,
   );
 }
+
 /** Immutable source link retaining the exact cited passage identity. */
 export function sourcePassageHref(
   sourceId: string,
@@ -34,10 +37,12 @@ export function sourcePassageHref(
 ) {
   return evidenceHref("sources", sourceId, "", publication, 0, passageId);
 }
+
 const literal = (value: string) => `'${value.replaceAll("'", "''")}'`;
 /** Only a source with a `text` rendition is a verified UTF-8 original to preview. */
 const textual = (source: { text_renditions: number }) =>
   Number.isSafeInteger(source.text_renditions) && source.text_renditions > 0;
+
 type Row = {
   id: string;
   title: string;
@@ -48,6 +53,7 @@ type Row = {
   original_name?: string;
   source_date?: string;
 };
+
 export default function EvidenceBrowser({
   space,
   collection,
@@ -85,11 +91,13 @@ export default function EvidenceBrowser({
       actionEpoch.current++;
     };
   }, [space, collection, id]);
+
   const [authEpoch, setAuthEpoch] = useState(0);
   useEffect(
     () => pb.authStore.onChange(() => setAuthEpoch((value) => value + 1)),
     [],
   );
+
   const [preview, setPreview] = useState<{
     source: string;
     token: string;
@@ -100,14 +108,13 @@ export default function EvidenceBrowser({
   const [loadedKey, setLoadedKey] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
   const [selected, setSelected] = useState<Row | null>(null);
-  // text_renditions counts the source's `text` renditions: only those split the
-  // original itself, so only those sources get a decoded preview.
   const [source, setSource] = useState<
     (Source & { text_renditions: number }) | null
   >(null);
   const [more, setMore] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
   useEffect(() => {
     let active = true;
     onTitleChange?.("");
@@ -127,7 +134,6 @@ export default function EvidenceBrowser({
                 ? "SELECT s.id, s.title, s.original_name, s.source_date FROM sources s"
                 : "SELECT p.id, s.title, p.locator, p.body, r.kind, s.id AS source_id FROM passages p JOIN renditions r ON r.id=p.rendition JOIN sources s ON s.id=r.source";
             const key = collection === "sources" ? "s.id" : "p.id";
-            // Evidence is listed per selected space; SQL snapshots already hide foreign spaces.
             const inSpace = `${collection === "sources" ? "s" : "p"}.space=${literal(space)}`;
             const fields =
               collection === "sources"
@@ -178,6 +184,7 @@ export default function EvidenceBrowser({
       clearTimeout(timer);
     };
   }, [space, collection, id, term, offset, onTitleChange, authEpoch]);
+
   useEffect(() => {
     setPreview(null);
     if (
@@ -217,6 +224,7 @@ export default function EvidenceBrowser({
       controller.abort();
     };
   }, [source, space, collection, id, authEpoch]);
+
   const citedKey = `${space}:${id}:${passage}:${authEpoch}`;
   useEffect(() => {
     setCited(null);
@@ -239,24 +247,34 @@ export default function EvidenceBrowser({
       active = false;
     };
   }, [space, id, collection, passage, authEpoch]);
+
   const visibleRows = loadedKey === viewKey ? rows : [];
   const recordLink = (row: Row) => (
     <a
       key={row.id}
-      className={row.id === id ? "selected" : undefined}
       aria-current={row.id === id ? "page" : undefined}
       href={evidenceHref(collection, row.id, term, publication, offset)}
+      className={`block px-2.5 py-2 rounded-lg text-xs no-underline transition-colors ${
+        row.id === id
+          ? "bg-[var(--pc-accent-soft)] text-[var(--pc-accent)] font-medium"
+          : "text-[var(--pc-text)] hover:bg-[var(--pc-surface-subtle)]"
+      }`}
     >
-      <span>
-        {row.title}
-        {row.locator && <small>{row.locator}</small>}
-      </span>
+      <span className="block truncate">{row.title}</span>
+      {row.locator && (
+        <small className="block text-[11px] text-[var(--pc-text-muted)] truncate mt-0.5">
+          {row.locator}
+        </small>
+      )}
     </a>
   );
+
   const results = (
-    <>
-      <button
-        className="evidence-search-copy"
+    <div className="space-y-2">
+      <Button
+        variant="secondary"
+        size="sm"
+        className="w-full"
         onClick={() =>
           void navigator.clipboard
             .writeText(
@@ -265,29 +283,43 @@ export default function EvidenceBrowser({
                 location.href,
               ).href,
             )
+            .then(() => toast({ title: "Search link copied" }))
             .catch(() => setError("Unable to copy link"))
         }
       >
+        <Copy size={13} aria-hidden="true" />
         Copy search link
-      </button>
+      </Button>
+
       {selected &&
         loadedKey === viewKey &&
         !visibleRows.some((row) => row.id === id) && (
           <nav
-            className="page-list evidence-current"
+            className="space-y-0.5 pb-2 border-b border-[var(--pc-border)]"
             aria-label="Current evidence record"
           >
             {recordLink(selected)}
           </nav>
         )}
-      <nav className="page-list evidence-list" aria-label="Evidence records">
+
+      <nav className="space-y-0.5" aria-label="Evidence records">
         {visibleRows.map(recordLink)}
       </nav>
-      {!busy && !visibleRows.length && <p>No matches.</p>}
+
+      {!busy && !visibleRows.length && (
+        <p className="text-xs text-[var(--pc-text-muted)] px-2 m-0">
+          No matches.
+        </p>
+      )}
+
       {(offset > 0 || more) && (
-        <nav className="evidence-pagination" aria-label="Evidence result pages">
+        <nav
+          className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--pc-border)]"
+          aria-label="Evidence result pages"
+        >
           {offset > 0 && (
             <a
+              className="pc-btn pc-btn--ghost pc-btn--sm"
               href={evidenceHref(
                 collection,
                 id,
@@ -301,6 +333,7 @@ export default function EvidenceBrowser({
           )}
           {more && (
             <a
+              className="pc-btn pc-btn--ghost pc-btn--sm"
               href={evidenceHref(
                 collection,
                 id,
@@ -314,44 +347,66 @@ export default function EvidenceBrowser({
           )}
         </nav>
       )}
-    </>
+    </div>
   );
+
   return (
-    <section className="evidence-browser" aria-busy={busy}>
+    <section className="evidence-record space-y-5" aria-busy={busy}>
       {collection === "sources" && id && (
         <a
-          className="source-directory-back"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--pc-accent)] hover:underline no-underline"
           href={`${evidenceHref("sources", "", term, publication, offset)}${evidenceHref("sources", "", term, publication, offset).includes("?") ? "&" : "?"}order=${encodeURIComponent(sourceOrder)}${sourceFilter === "pending" ? "&filter=pending" : ""}`}
         >
           ← {term ? "Back to search results" : "All sources"}
         </a>
       )}
+
       {!id && (
-        <header className="evidence-heading">
-          <h1>{collection === "sources" ? "Sources" : "Passages"}</h1>
-          <p>
+        <header className="space-y-1">
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight m-0">
+            {collection === "sources" ? "Sources" : "Passages"}
+          </h1>
+          <p className="text-sm sm:text-base text-[var(--pc-text-muted)] m-0">
             Original evidence, including sources not yet cited in a published
             page.
           </p>
         </header>
       )}
-      {error && <p role="alert">{error}</p>}
+
+      {error && (
+        <p
+          role="alert"
+          className="pc-card p-3.5 bg-[var(--pc-danger-soft)] text-[var(--pc-danger)] text-sm m-0"
+        >
+          {error}
+        </p>
+      )}
+
       {id ? (
         selected?.id === id && loadedKey === viewKey ? (
-          <article className="evidence-record">
-            <div className="page-eyebrow">
-              {collection === "sources" ? "Original source" : "Source passage"}
-            </div>
-            <h1 className="page-title">{selected.title}</h1>
-            {selected.locator && (
-              <p className="evidence-locator">{selected.locator}</p>
-            )}
+          <article className="space-y-5 max-w-[78ch]">
+            <header className="space-y-2">
+              <span className="pc-chip pc-chip--accent uppercase tracking-wider">
+                {collection === "sources" ? "Original source" : "Source passage"}
+              </span>
+              <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight leading-tight m-0">
+                {selected.title}
+              </h1>
+              {selected.locator && (
+                <p className="text-sm text-[var(--pc-text-muted)] m-0">
+                  {selected.locator}
+                </p>
+              )}
+            </header>
+
             <div
-              className="evidence-actions"
+              className="flex items-center gap-2 flex-wrap"
               role="group"
               aria-label="Record actions"
             >
-              <button
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={() =>
                   void navigator.clipboard
                     .writeText(
@@ -360,13 +415,17 @@ export default function EvidenceBrowser({
                         location.href,
                       ).href,
                     )
+                    .then(() => toast({ title: "Record link copied" }))
                     .catch(() => setError("Unable to copy link"))
                 }
               >
+                <Link2 size={13} aria-hidden="true" />
                 Copy record link
-              </button>
+              </Button>
               {source && (
-                <button
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={() => {
                     const token = pb.authStore.token,
                       epoch = actionEpoch.current;
@@ -383,37 +442,45 @@ export default function EvidenceBrowser({
                       .catch((e) => setError(String(e)));
                   }}
                 >
+                  <Download size={13} aria-hidden="true" />
                   Download original
-                </button>
+                </Button>
               )}
               {collection === "sources" && (
                 <a
+                  className="pc-btn pc-btn--ghost pc-btn--sm"
                   href={evidenceHref("passages", "", selected.id, publication)}
                 >
+                  <FileText size={13} aria-hidden="true" />
                   View source passages
                 </a>
               )}
             </div>
+
             {collection === "sources" && source && !textual(source) && (
-              <div className="source-reading">
-                <AgentTextSource
-                  key={`${source.id}:${authEpoch}`}
-                  space={space}
-                  source={source}
-                  publication={publication}
-                  cited={cited?.key === citedKey ? cited.value : null}
-                  citedRequested={Boolean(passage)}
-                  citedLoading={Boolean(passage) && cited?.key !== citedKey}
-                />
-              </div>
+              <AgentTextSource
+                key={`${source.id}:${authEpoch}`}
+                space={space}
+                source={source}
+                publication={publication}
+                cited={cited?.key === citedKey ? cited.value : null}
+                citedRequested={Boolean(passage)}
+                citedLoading={Boolean(passage) && cited?.key !== citedKey}
+              />
             )}
+
             {collection === "sources" && source && textual(source) && (
-              <div className="source-reading">
+              <div>
                 {preview?.source !== source.id ||
                 preview.token !== pb.authStore.token ? (
-                  <p role="status">Reading original…</p>
+                  <p role="status" className="text-sm text-[var(--pc-text-muted)]">
+                    Reading original…
+                  </p>
                 ) : preview.error ? (
-                  <p className="source-preview-error" role="status">
+                  <p
+                    className="pc-card p-4 bg-[var(--pc-danger-soft)] text-[var(--pc-danger)] text-sm m-0"
+                    role="status"
+                  >
                     {preview.error}
                   </p>
                 ) : (
@@ -428,6 +495,7 @@ export default function EvidenceBrowser({
                 )}
               </div>
             )}
+
             {selected.body && (
               <EvidenceExcerpt
                 body={selected.body}
@@ -435,55 +503,79 @@ export default function EvidenceBrowser({
                 kind={selected.kind}
               />
             )}
+
             {selected.source_id && (
-              <p>
+              <p className="text-sm m-0">
                 <a
                   href={sourcePassageHref(
                     selected.source_id,
                     selected.id,
                     publication,
                   )}
+                  className="text-[var(--pc-accent)] font-medium hover:underline"
                 >
                   Source: {selected.title}
                 </a>
               </p>
             )}
-            <details className="evidence-details">
-              <summary>Record details</summary>
-              <dl>
-                <dt>Record ID</dt>
-                <dd>{selected.id}</dd>
+
+            <details className="evidence-details pc-card group overflow-hidden">
+              <summary className="flex items-center gap-2 px-4 py-3 text-sm font-medium cursor-pointer list-none select-none hover:bg-[var(--pc-surface-subtle)]/50">
+                <ChevronRight
+                  size={14}
+                  className="text-[var(--pc-text-muted)] transition-transform group-open:rotate-90"
+                  aria-hidden="true"
+                />
+                <span>Record details</span>
+              </summary>
+              <dl className="grid grid-cols-1 sm:grid-cols-[140px_1fr] gap-x-4 gap-y-2 px-4 py-3 border-t border-[var(--pc-border)] text-xs m-0">
+                <dt className="text-[var(--pc-text-muted)] font-medium">
+                  Record ID
+                </dt>
+                <dd className="m-0 font-mono break-all">{selected.id}</dd>
                 {source && (
                   <>
-                    <dt>Original file</dt>
-                    <dd>{source.original_name}</dd>
-                    <dt>Format</dt>
-                    <dd>{source.media_type}</dd>
+                    <dt className="text-[var(--pc-text-muted)] font-medium">
+                      Original file
+                    </dt>
+                    <dd className="m-0 break-all">{source.original_name}</dd>
+                    <dt className="text-[var(--pc-text-muted)] font-medium">
+                      Format
+                    </dt>
+                    <dd className="m-0 font-mono">{source.media_type}</dd>
                     {source.source_date && (
                       <>
-                        <dt>Source date</dt>
-                        <dd>{source.source_date}</dd>
+                        <dt className="text-[var(--pc-text-muted)] font-medium">
+                          Source date
+                        </dt>
+                        <dd className="m-0">{source.source_date}</dd>
                       </>
                     )}
-                    <dt>SHA-256</dt>
-                    <dd>{source.sha256}</dd>
+                    <dt className="text-[var(--pc-text-muted)] font-medium">
+                      SHA-256
+                    </dt>
+                    <dd className="m-0 font-mono break-all">{source.sha256}</dd>
                   </>
                 )}
               </dl>
             </details>
           </article>
         ) : (
-          !busy && <p>Record unavailable.</p>
+          !busy && (
+            <p className="pc-card p-6 text-center text-sm text-[var(--pc-text-muted)] m-0">
+              Record unavailable.
+            </p>
+          )
         )
       ) : (
-        <div className="evidence-overview">
-          <p>
+        <div className="space-y-4">
+          <p className="text-sm text-[var(--pc-text-muted)] m-0">
             {publication
               ? "All original evidence in this space; this list is not limited to the historical publication."
               : "Select an original to read it here."}
           </p>
           <nav
-            className="source-cards"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
             aria-label={
               collection === "sources"
                 ? "Sources in this space"
@@ -500,24 +592,43 @@ export default function EvidenceBrowser({
                   publication,
                   offset,
                 )}
+                className="pc-card p-4 flex flex-col gap-1 no-underline hover:border-[var(--pc-accent)] hover:bg-[var(--pc-surface-subtle)]/40 transition-colors"
               >
-                <strong>{row.title}</strong>
-                {row.original_name && <span>{row.original_name}</span>}
-                {row.locator && <span>{row.locator}</span>}
-                {row.source_date && <small>{row.source_date}</small>}
+                <strong className="text-sm font-semibold text-[var(--pc-text)]">
+                  {row.title}
+                </strong>
+                {row.original_name && (
+                  <span className="text-xs font-mono text-[var(--pc-text-muted)] break-all">
+                    {row.original_name}
+                  </span>
+                )}
+                {row.locator && (
+                  <span className="text-xs text-[var(--pc-text-muted)]">
+                    {row.locator}
+                  </span>
+                )}
+                {row.source_date && (
+                  <small className="text-[11px] text-[var(--pc-text-muted)] tabular-nums">
+                    {row.source_date}
+                  </small>
+                )}
               </a>
             ))}
           </nav>
           {!busy && !visibleRows.length && (
-            <p>
+            <p className="pc-card p-6 text-center text-sm text-[var(--pc-text-muted)] m-0">
               No {term ? "matching " : ""}
               {collection} in this space.
             </p>
           )}
           {(offset > 0 || more) && (
-            <nav className="evidence-pagination" aria-label="Source list pages">
+            <nav
+              className="flex items-center gap-2"
+              aria-label="Source list pages"
+            >
               {offset > 0 && (
                 <a
+                  className="pc-btn pc-btn--secondary pc-btn--sm"
                   href={evidenceHref(
                     collection,
                     "",
@@ -531,6 +642,7 @@ export default function EvidenceBrowser({
               )}
               {more && (
                 <a
+                  className="pc-btn pc-btn--secondary pc-btn--sm"
                   href={evidenceHref(
                     collection,
                     "",

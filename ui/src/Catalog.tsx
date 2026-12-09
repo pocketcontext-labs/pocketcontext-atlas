@@ -1,3 +1,4 @@
+import { ChevronRight, X } from "lucide-react";
 import CustomCatalog from "./CustomCatalog";
 import { navigationGroups } from "./navigation";
 import { spaceLink } from "./spaceLinks";
@@ -12,6 +13,7 @@ import {
   relationshipKeys,
 } from "./Properties";
 import type { PageSummary } from "./types";
+import { Button } from "./components/ui/primitives";
 
 export const catalogTypes = [
   "resource",
@@ -25,6 +27,7 @@ export const catalogTypes = [
   "repository_document",
   "prompt",
 ] as const;
+
 export const catalogLabels = {
   resource: "Resources",
   credential: "Credentials",
@@ -37,7 +40,9 @@ export const catalogLabels = {
   repository_document: "Repository files",
   prompt: "Prompts",
 };
+
 export type CatalogType = (typeof catalogTypes)[number];
+
 export interface CatalogState {
   custom?: string;
   type: CatalogType;
@@ -56,6 +61,7 @@ export interface CatalogState {
   sort: string;
   offset: number;
 }
+
 export function catalogHref(
   state: Partial<CatalogState> = {},
   publication?: string,
@@ -75,6 +81,7 @@ export function catalogHref(
     `#/catalog/${state.custom !== undefined ? `custom/${encodeURIComponent(state.custom)}` : state.type || "resource"}${params.size ? `?${params}` : ""}`,
   );
 }
+
 const columns: Record<CatalogType, string[]> = {
   prompt: [],
   repository_document: ["document_type", "output_mode", "accountable_owners"],
@@ -106,9 +113,10 @@ const columns: Record<CatalogType, string[]> = {
     "accountable_owners",
   ],
 };
-// Operational catalogs have deployments, lifecycles and owners to filter by.
+
 const operational = (type: CatalogType) =>
   type === "resource" || type === "credential" || type === "deployment";
+
 export function filterCatalog(
   pages: PageSummary[],
   state: CatalogState,
@@ -177,6 +185,7 @@ export function filterCatalog(
       );
     });
 }
+
 export default function Catalog({
   pages,
   state,
@@ -203,9 +212,11 @@ export default function Catalog({
     );
   if (!catalogTypes.includes(state.type))
     return (
-      <section className="catalog-page">
-        <h1>Catalog unavailable</h1>
-        <p>This catalog is not available in this publication.</p>
+      <section className="catalog-page pc-card p-6 space-y-2">
+        <h1 className="text-xl font-semibold m-0">Catalog unavailable</h1>
+        <p className="text-sm text-[var(--pc-text-muted)] m-0">
+          This catalog is not available in this publication.
+        </p>
       </section>
     );
   if (state.type === "prompt")
@@ -228,11 +239,13 @@ export default function Catalog({
         onNavigate={onNavigate}
       />
     );
+
   const update = (patch: Partial<CatalogState>) => {
     const href = catalogHref({ ...state, offset: 0, ...patch }, publication);
     if (onNavigate) onNavigate(href);
     else location.hash = href;
   };
+
   const selected = pages.filter(
     (page) => page.properties?.catalog_type === state.type,
   );
@@ -262,23 +275,32 @@ export default function Catalog({
   const matches = filterCatalog(pages, state);
   const rows = matches.slice(state.offset, state.offset + 50);
   const fields = columns[state.type];
+
   return (
     <section
-      className="catalog-page"
+      className="catalog-page space-y-5"
       aria-label={`${catalogLabels[state.type]} catalog`}
     >
-      <div className="page-eyebrow">PUBLISHED CATALOG</div>
-      <h1 className="page-title">{catalogLabels[state.type]}</h1>
-      <p className="page-summary">
-        Browse recorded properties and follow each page to its evidence. Dates
-        describe observations and reviews, not publication time.
-      </p>
-      <nav className="catalog-tabs" aria-label="Catalogs">
+      <header className="space-y-1.5">
+        <span className="pc-chip pc-chip--accent uppercase tracking-wider">
+          Published catalog
+        </span>
+        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight m-0">
+          {catalogLabels[state.type]}
+        </h1>
+        <p className="text-sm sm:text-base text-[var(--pc-text-muted)] m-0">
+          Browse recorded properties and follow each page to its evidence. Dates
+          describe observations and reviews, not publication time.
+        </p>
+      </header>
+
+      <nav className="pc-tabs-list" aria-label="Catalogs">
         {catalogTypes.map((type) => (
           <a
             key={type}
             href={catalogHref({ type }, publication)}
             aria-current={type === state.type ? "page" : undefined}
+            className="pc-tabs-tab"
           >
             {catalogLabels[type]}
           </a>
@@ -287,24 +309,28 @@ export default function Catalog({
           <a
             key={`custom-${group.id}`}
             href={catalogHref({ custom: group.id }, publication)}
+            className="pc-tabs-tab"
           >
             {group.title}
           </a>
         ))}
       </nav>
-      <div className="catalog-filters">
-        <label>
-          Search catalog
+
+      <div className="pc-card p-4 flex flex-wrap items-end gap-3">
+        <label className="flex-1 min-w-[180px] space-y-1 text-xs font-medium text-[var(--pc-text-muted)]">
+          <span>Search catalog</span>
           <input
             type="search"
+            className="pc-input"
             value={state.query}
             onChange={(event) => update({ query: event.target.value })}
           />
         </label>
         {(state.type === "person" || state.type === "group") && (
-          <label>
-            {state.type === "person" ? "Group" : "Member"}
+          <label className="min-w-[150px] space-y-1 text-xs font-medium text-[var(--pc-text-muted)]">
+            <span>{state.type === "person" ? "Group" : "Member"}</span>
             <select
+              className="pc-select"
               aria-label={state.type === "person" ? "Group" : "Member"}
               value={
                 (state.type === "person" ? state.group : state.member) || ""
@@ -350,9 +376,10 @@ export default function Catalog({
         {(operational(state.type) ||
           state.type === "product" ||
           state.type === "model") && (
-          <label>
-            Provider
+          <label className="min-w-[140px] space-y-1 text-xs font-medium text-[var(--pc-text-muted)]">
+            <span>Provider</span>
             <select
+              className="pc-select"
               aria-label="Provider"
               value={state.provider}
               onChange={(event) => update({ provider: event.target.value })}
@@ -366,9 +393,10 @@ export default function Catalog({
         )}
         {operational(state.type) && (
           <>
-            <label>
-              Deployment
+            <label className="min-w-[150px] space-y-1 text-xs font-medium text-[var(--pc-text-muted)]">
+              <span>Deployment</span>
               <select
+                className="pc-select"
                 aria-label="Deployment"
                 value={state.deployment}
                 onChange={(event) => update({ deployment: event.target.value })}
@@ -393,9 +421,10 @@ export default function Catalog({
                   ))}
               </select>
             </label>
-            <label>
-              Lifecycle
+            <label className="min-w-[140px] space-y-1 text-xs font-medium text-[var(--pc-text-muted)]">
+              <span>Lifecycle</span>
               <select
+                className="pc-select"
                 aria-label="Lifecycle"
                 value={state.lifecycle}
                 onChange={(event) => update({ lifecycle: event.target.value })}
@@ -408,9 +437,10 @@ export default function Catalog({
             </label>
           </>
         )}
-        <label>
-          Sort
+        <label className="min-w-[140px] space-y-1 text-xs font-medium text-[var(--pc-text-muted)]">
+          <span>Sort</span>
           <select
+            className="pc-select"
             aria-label="Sort"
             value={state.sort}
             onChange={(event) => update({ sort: event.target.value })}
@@ -426,7 +456,7 @@ export default function Catalog({
           </select>
         </label>
         {operational(state.type) && (
-          <label className="catalog-checkbox">
+          <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--pc-text)] py-2 cursor-pointer">
             <input
               type="checkbox"
               checked={state.missingOwner}
@@ -434,10 +464,12 @@ export default function Catalog({
                 update({ missingOwner: event.target.checked })
               }
             />
-            Missing owner
+            <span>Missing owner</span>
           </label>
         )}
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={() =>
             update({
               group: "",
@@ -450,32 +482,44 @@ export default function Catalog({
             })
           }
         >
+          <X size={13} aria-hidden="true" />
           Clear filters
-        </button>
+        </Button>
       </div>
-      <p role="status">
+
+      <p
+        role="status"
+        className="text-xs font-medium text-[var(--pc-text-muted)] m-0 tabular-nums"
+      >
         {matches.length} {matches.length === 1 ? "page" : "pages"}
         {rows.length > 0 &&
           ` · ${Math.min(state.offset + 1, matches.length)}–${Math.min(state.offset + 50, matches.length)}`}
       </p>
+
       {matches.length > 0 && !rows.length && (
-        <p>
+        <p className="pc-card p-6 text-center text-sm text-[var(--pc-text-muted)] m-0">
           No pages at this offset.{" "}
-          <a href={catalogHref({ ...state, offset: 0 }, publication)}>
+          <a
+            href={catalogHref({ ...state, offset: 0 }, publication)}
+            className="text-[var(--pc-accent)] font-medium hover:underline"
+          >
             Return to first page
           </a>
         </p>
       )}
+
       {!matches.length && (
-        <p>
+        <p className="pc-card p-6 text-center text-sm text-[var(--pc-text-muted)] m-0">
           No matching pages. Catalog pages appear when published with a catalog
           type and properties.
         </p>
       )}
+
       {rows.length > 0 && (
         <>
-          <div className="catalog-table">
-            <table>
+          {/* Desktop table */}
+          <div className="hidden md:block atlas-table-wrap">
+            <table className="atlas-table">
               <thead>
                 <tr>
                   <th scope="col">Name</th>
@@ -489,8 +533,11 @@ export default function Catalog({
               <tbody>
                 {rows.map((page) => (
                   <tr key={page.page}>
-                    <th scope="row">
-                      <a href={pageHref(page.slug, publication)}>
+                    <th scope="row" className="font-medium">
+                      <a
+                        href={pageHref(page.slug, publication)}
+                        className="text-[var(--pc-text)] hover:text-[var(--pc-accent)] hover:underline no-underline"
+                      >
                         {page.title}
                       </a>
                     </th>
@@ -509,13 +556,20 @@ export default function Catalog({
               </tbody>
             </table>
           </div>
-          <div className="catalog-cards">
+
+          {/* Mobile cards */}
+          <div className="md:hidden space-y-3">
             {rows.map((page) => (
-              <article key={page.page}>
-                <h2>
-                  <a href={pageHref(page.slug, publication)}>{page.title}</a>
+              <article key={page.page} className="pc-card p-4 space-y-2.5">
+                <h2 className="text-base font-semibold m-0">
+                  <a
+                    href={pageHref(page.slug, publication)}
+                    className="text-[var(--pc-text)] hover:text-[var(--pc-accent)] no-underline"
+                  >
+                    {page.title}
+                  </a>
                 </h2>
-                <p>
+                <p className="text-xs text-[var(--pc-text-muted)] m-0">
                   {!operational(state.type) ? (
                     page.summary
                   ) : (
@@ -525,13 +579,22 @@ export default function Catalog({
                     </>
                   )}
                 </p>
-                <details>
-                  <summary>Record properties</summary>
-                  <dl>
+                <details className="group border-t border-[var(--pc-border)] pt-2">
+                  <summary className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--pc-text-muted)] cursor-pointer list-none select-none">
+                    <ChevronRight
+                      size={13}
+                      className="transition-transform group-open:rotate-90"
+                      aria-hidden="true"
+                    />
+                    Record properties
+                  </summary>
+                  <dl className="grid grid-cols-1 gap-2 pt-2.5 text-xs m-0">
                     {fields.map((key) => (
-                      <div key={key}>
-                        <dt>{propertyLabel(key)}</dt>
-                        <dd>
+                      <div key={key} className="space-y-0.5">
+                        <dt className="text-[var(--pc-text-muted)] font-medium">
+                          {propertyLabel(key)}
+                        </dt>
+                        <dd className="m-0">
                           <PropertyDisplay
                             name={key === "groups" ? "members" : key}
                             value={catalogValue(page, key, pages)}
@@ -548,9 +611,14 @@ export default function Catalog({
           </div>
         </>
       )}
-      <nav className="catalog-pagination" aria-label="Catalog pagination">
+
+      <nav
+        className="flex items-center gap-2"
+        aria-label="Catalog pagination"
+      >
         {state.offset > 0 && (
           <a
+            className="pc-btn pc-btn--secondary pc-btn--sm"
             href={catalogHref(
               { ...state, offset: Math.max(0, state.offset - 50) },
               publication,
@@ -561,6 +629,7 @@ export default function Catalog({
         )}
         {state.offset + 50 < matches.length && (
           <a
+            className="pc-btn pc-btn--secondary pc-btn--sm"
             href={catalogHref(
               { ...state, offset: state.offset + 50 },
               publication,

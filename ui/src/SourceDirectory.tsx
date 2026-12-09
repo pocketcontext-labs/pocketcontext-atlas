@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { ArrowUp, Search } from "lucide-react";
 import { pb, query } from "./api";
 import { evidenceHref } from "./EvidenceBrowser";
-import "./sourceDirectory.css";
+import { Button } from "./components/ui/primitives";
 
 export const SOURCE_PAGE_SIZE = 50;
 const orders = {
@@ -22,6 +23,7 @@ export function sourceFilter(value: unknown): SourceFilter {
 }
 const pendingCondition =
   "NOT EXISTS (SELECT 1 FROM renditions r WHERE r.source=s.id)";
+
 export function sourceDirectoryHref(
   offset = 0,
   order: SourceOrder = "newest",
@@ -32,6 +34,7 @@ export function sourceDirectoryHref(
   const href = evidenceHref("sources", id, "", publication, offset);
   return `${href}${href.includes("?") ? "&" : "?"}order=${order}${sourceFilter(filter) ? `&filter=${sourceFilter(filter)}` : ""}`;
 }
+
 export function SourceSearchForm({
   term = "",
   publication = "",
@@ -43,7 +46,7 @@ export function SourceSearchForm({
   useEffect(() => setDraft(term), [term]);
   return (
     <form
-      className="source-directory-search"
+      className="source-directory-search pc-card p-1.5 flex items-center gap-2 focus-within:border-[var(--pc-accent)] transition-colors"
       role="search"
       aria-label="Search source content"
       onSubmit={(event) => {
@@ -51,6 +54,11 @@ export function SourceSearchForm({
         location.hash = evidenceHref("sources", "", draft.trim(), publication);
       }}
     >
+      <Search
+        size={16}
+        className="ml-2.5 shrink-0 text-[var(--pc-text-muted)]"
+        aria-hidden="true"
+      />
       <label className="sr-only" htmlFor="source-directory-search">
         Search all sources
       </label>
@@ -61,14 +69,23 @@ export function SourceSearchForm({
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         placeholder="Search titles, filenames and source text…"
+        className="flex-1 min-w-0 bg-transparent border-0 outline-none text-sm text-[var(--pc-text)] py-2 px-1"
       />
-      <button type="submit">Search</button>
+      <Button variant="primary" size="sm" type="submit">
+        Search
+      </Button>
       {term && (
-        <a href={sourceDirectoryHref(0, "newest", publication)}>Clear search</a>
+        <a
+          href={sourceDirectoryHref(0, "newest", publication)}
+          className="pc-btn pc-btn--ghost pc-btn--sm"
+        >
+          Clear search
+        </a>
       )}
     </form>
   );
 }
+
 type SourceRow = {
   id: string;
   title: string;
@@ -77,6 +94,7 @@ type SourceRow = {
   created: string;
   renditions: number;
 };
+
 export default function SourceDirectory({
   space,
   count,
@@ -92,8 +110,6 @@ export default function SourceDirectory({
   publication?: string;
   filter?: SourceFilter;
 }) {
-  // Runtime state can outlive a route shape during development hot reload.
-  // Normalize again at the SQL boundary rather than trusting a typed prop.
   const order = sourceOrder(requestedOrder);
   const filter = sourceFilter(requestedFilter);
   const [authEpoch, setAuthEpoch] = useState(0);
@@ -116,6 +132,7 @@ export default function SourceDirectory({
   );
   const key = `${space}:${safeOffset}:${order}:${filter}:${authEpoch}`;
   const [pending, setPending] = useState(true);
+
   useEffect(() => {
     let active = true;
     setLoaded(null);
@@ -131,24 +148,23 @@ export default function SourceDirectory({
       query<SourceRow>(
         `SELECT s.id,s.title,s.original_name,s.source_date,s.created,(SELECT count(*) FROM renditions r WHERE r.source=s.id) AS renditions FROM sources s WHERE ${scope} ORDER BY ${orders[order]} LIMIT ${SOURCE_PAGE_SIZE + 1} OFFSET ${safeOffset}`,
       ),
-      // The space total counts every source; the filtered view needs its own.
       filter
         ? query<{ count: number }>(
             `SELECT count(*) AS count FROM sources s WHERE ${scope}`,
           )
         : null,
     ])
-      .then(([rows, pending]) => {
+      .then(([rows, pendingCount]) => {
         if (active)
           setLoaded({
             key,
             rows: rows.slice(0, SOURCE_PAGE_SIZE),
             more: rows.length > SOURCE_PAGE_SIZE,
             pending:
-              pending?.length === 1 &&
-              Number.isSafeInteger(pending[0].count) &&
-              pending[0].count >= 0
-                ? pending[0].count
+              pendingCount?.length === 1 &&
+              Number.isSafeInteger(pendingCount[0].count) &&
+              pendingCount[0].count >= 0
+                ? pendingCount[0].count
                 : null,
           });
       })
@@ -167,10 +183,12 @@ export default function SourceDirectory({
       active = false;
     };
   }, [key, count, retry]);
+
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
     document.getElementById("reader")?.scrollTo(0, 0);
   }, [safeOffset, order]);
+
   const rows = loaded?.key === key ? loaded.rows : [];
   const more = loaded?.key === key && loaded.more;
   const total = filter ? (loaded?.key === key ? loaded.pending : null) : count;
@@ -179,10 +197,15 @@ export default function SourceDirectory({
   const page = Math.floor(safeOffset / SOURCE_PAGE_SIZE) + 1;
   const [jump, setJump] = useState(String(page));
   useEffect(() => setJump(String(page)), [page]);
+
   const pager = (
-    <nav className="source-directory-pagination" aria-label="Source pages">
+    <nav
+      className="flex items-center justify-between gap-3 flex-wrap text-xs"
+      aria-label="Source pages"
+    >
       {safeOffset > 0 ? (
         <a
+          className="pc-btn pc-btn--secondary pc-btn--sm"
           href={sourceDirectoryHref(
             Math.max(0, safeOffset - SOURCE_PAGE_SIZE),
             order,
@@ -194,9 +217,16 @@ export default function SourceDirectory({
           ← Previous
         </a>
       ) : (
-        <span aria-disabled="true">← Previous</span>
+        <span
+          aria-disabled="true"
+          className="pc-btn pc-btn--secondary pc-btn--sm opacity-45 pointer-events-none"
+        >
+          ← Previous
+        </span>
       )}
+
       <form
+        className="flex items-center gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           const next = Number(jump);
@@ -214,8 +244,8 @@ export default function SourceDirectory({
             );
         }}
       >
-        <label>
-          Page{" "}
+        <label className="inline-flex items-center gap-1.5 text-[var(--pc-text-muted)]">
+          <span>Page</span>
           <input
             aria-label="Source page number"
             type="number"
@@ -224,13 +254,22 @@ export default function SourceDirectory({
             value={jump}
             onChange={(event) => setJump(event.target.value)}
             required
+            className="pc-input w-16! min-h-[30px]! py-1! px-2! text-center tabular-nums"
           />
         </label>
-        {totalPages !== null && <span>of {totalPages.toLocaleString()}</span>}
-        <button type="submit">Go</button>
+        {totalPages !== null && (
+          <span className="text-[var(--pc-text-muted)] tabular-nums">
+            of {totalPages.toLocaleString()}
+          </span>
+        )}
+        <Button variant="secondary" size="sm" type="submit">
+          Go
+        </Button>
       </form>
+
       {more ? (
         <a
+          className="pc-btn pc-btn--secondary pc-btn--sm"
           href={sourceDirectoryHref(
             safeOffset + SOURCE_PAGE_SIZE,
             order,
@@ -242,24 +281,39 @@ export default function SourceDirectory({
           Next →
         </a>
       ) : (
-        <span aria-disabled="true">Next →</span>
+        <span
+          aria-disabled="true"
+          className="pc-btn pc-btn--secondary pc-btn--sm opacity-45 pointer-events-none"
+        >
+          Next →
+        </span>
       )}
     </nav>
   );
+
   return (
-    <section className="source-directory" aria-busy={pending}>
-      <header className="evidence-heading">
-        <h1 ref={heading} tabIndex={-1}>
+    <section className="space-y-5" aria-busy={pending}>
+      <header className="space-y-1">
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="text-2xl sm:text-3xl font-semibold tracking-tight m-0 outline-none"
+        >
           Sources
         </h1>
-        <p>
+        <p className="text-sm sm:text-base text-[var(--pc-text-muted)] m-0">
           Original evidence in this space, including sources not yet cited in a
           page.
         </p>
       </header>
+
       <SourceSearchForm publication={publication} />
-      <div className="source-directory-toolbar">
-        <p role="status">
+
+      <div className="flex items-end justify-between gap-3 flex-wrap">
+        <p
+          role="status"
+          className="text-xs font-medium text-[var(--pc-text-muted)] m-0 tabular-nums"
+        >
           {pending
             ? "Loading sources…"
             : rows.length
@@ -270,101 +324,136 @@ export default function SourceDirectory({
                   : "0 sources"
                 : "No sources on this page"}
         </p>
-        <label>
-          Show{" "}
-          <select
-            aria-label="Filter sources"
-            value={filter}
-            onChange={(event) => {
-              location.hash = sourceDirectoryHref(
-                0,
-                order,
-                publication,
-                "",
-                sourceFilter(event.target.value),
-              );
-            }}
-          >
-            <option value="">All sources</option>
-            <option value="pending">Needs extraction</option>
-          </select>
-        </label>
-        <label>
-          Sort{" "}
-          <select
-            aria-label="Sort sources"
-            value={order}
-            onChange={(event) => {
-              location.hash = sourceDirectoryHref(
-                0,
-                sourceOrder(event.target.value),
-                publication,
-                "",
-                filter,
-              );
-            }}
-          >
-            <option value="newest">Recently added</option>
-            <option value="oldest">Oldest first</option>
-            <option value="title">Name A–Z</option>
-          </select>
-        </label>
+
+        <div className="flex items-center gap-3 flex-wrap">
+          <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--pc-text-muted)]">
+            <span>Show</span>
+            <select
+              aria-label="Filter sources"
+              className="pc-select w-auto! min-h-[32px]! py-1! text-xs!"
+              value={filter}
+              onChange={(event) => {
+                location.hash = sourceDirectoryHref(
+                  0,
+                  order,
+                  publication,
+                  "",
+                  sourceFilter(event.target.value),
+                );
+              }}
+            >
+              <option value="">All sources</option>
+              <option value="pending">Needs extraction</option>
+            </select>
+          </label>
+          <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--pc-text-muted)]">
+            <span>Sort</span>
+            <select
+              aria-label="Sort sources"
+              className="pc-select w-auto! min-h-[32px]! py-1! text-xs!"
+              value={order}
+              onChange={(event) => {
+                location.hash = sourceDirectoryHref(
+                  0,
+                  sourceOrder(event.target.value),
+                  publication,
+                  "",
+                  filter,
+                );
+              }}
+            >
+              <option value="newest">Recently added</option>
+              <option value="oldest">Oldest first</option>
+              <option value="title">Name A–Z</option>
+            </select>
+          </label>
+        </div>
       </div>
+
       {error ? (
-        <p role="alert">
-          {error}{" "}
-          <button onClick={() => setRetry((value) => value + 1)}>Retry</button>
-        </p>
+        <div
+          role="alert"
+          className="pc-card p-4 bg-[var(--pc-danger-soft)] text-[var(--pc-danger)] flex items-center justify-between gap-3 flex-wrap text-sm"
+        >
+          <span>{error}</span>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setRetry((value) => value + 1)}
+          >
+            Retry
+          </Button>
+        </div>
       ) : (
         <>
           {(safeOffset > 0 ||
             more ||
             (total !== null && total > SOURCE_PAGE_SIZE)) &&
             pager}
-          <div className="source-directory-table">
-            <table>
+
+          <div className="atlas-table-wrap">
+            <table className="atlas-table">
               <caption className="sr-only">Sources in this space</caption>
               <thead>
                 <tr>
                   <th scope="col">Source</th>
-                  <th scope="col">Source date</th>
-                  <th scope="col">Added</th>
+                  <th scope="col" className="hidden sm:table-cell">
+                    Source date
+                  </th>
+                  <th scope="col" className="hidden md:table-cell">
+                    Added
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((row) => (
                   <tr key={row.id}>
                     <td>
-                      <a
-                        href={sourceDirectoryHref(
-                          safeOffset,
-                          order,
-                          publication,
-                          row.id,
-                          filter,
-                        )}
-                      >
-                        {row.title}
-                      </a>
-                      {row.renditions === 0 && (
-                        <strong
-                          className="source-badge"
-                          title="No extracted text yet: the agent converts this original and runs pocketcontext extract"
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <a
+                            href={sourceDirectoryHref(
+                              safeOffset,
+                              order,
+                              publication,
+                              row.id,
+                              filter,
+                            )}
+                            className="font-medium text-[var(--pc-text)] hover:text-[var(--pc-accent)] hover:underline no-underline break-words"
+                          >
+                            {row.title}
+                          </a>
+                          {row.renditions === 0 && (
+                            <strong
+                              className="pc-chip pc-chip--warn"
+                              title="No extracted text yet: the agent converts this original and runs pocketcontext extract"
+                            >
+                              Needs extraction
+                            </strong>
+                          )}
+                        </div>
+                        <span
+                          title={row.original_name}
+                          className="block text-xs font-mono text-[var(--pc-text-muted)] break-all"
                         >
-                          Needs extraction
-                        </strong>
-                      )}
-                      <span title={row.original_name}>{row.original_name}</span>
+                          {row.original_name}
+                        </span>
+                      </div>
                     </td>
-                    <td>{row.source_date || "—"}</td>
-                    <td>{row.created.slice(0, 10) || "—"}</td>
+                    <td className="hidden sm:table-cell whitespace-nowrap text-xs text-[var(--pc-text-muted)] tabular-nums">
+                      {row.source_date || "—"}
+                    </td>
+                    <td className="hidden md:table-cell whitespace-nowrap text-xs text-[var(--pc-text-muted)] tabular-nums">
+                      {row.created.slice(0, 10) || "—"}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+
           {!pending && !rows.length && (
-            <p className="source-directory-empty">
+            <p className="pc-card p-6 text-center text-sm text-[var(--pc-text-muted)] m-0">
               {safeOffset ? (
                 <>
                   This page is empty.{" "}
@@ -376,6 +465,7 @@ export default function SourceDirectory({
                       "",
                       filter,
                     )}
+                    className="text-[var(--pc-accent)] font-medium hover:underline"
                   >
                     Return to the first page
                   </a>
@@ -388,18 +478,23 @@ export default function SourceDirectory({
               )}
             </p>
           )}
+
           {rows.length > 15 && (
-            <a
-              className="source-directory-top"
-              href="#"
-              onClick={(event) => {
-                event.preventDefault();
-                heading.current?.focus();
-                document.getElementById("reader")?.scrollTo(0, 0);
-              }}
-            >
-              Back to page controls ↑
-            </a>
+            <div className="flex justify-center pt-1">
+              <a
+                className="pc-btn pc-btn--ghost pc-btn--sm"
+                href="#"
+                onClick={(event) => {
+                  event.preventDefault();
+                  heading.current?.focus();
+                  document.getElementById("reader")?.scrollTo(0, 0);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              >
+                <ArrowUp size={13} aria-hidden="true" />
+                Back to page controls ↑
+              </a>
+            </div>
           )}
         </>
       )}

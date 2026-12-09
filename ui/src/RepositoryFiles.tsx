@@ -1,3 +1,4 @@
+import { ExternalLink, X } from "lucide-react";
 import {
   catalogHref,
   catalogLabels,
@@ -8,10 +9,13 @@ import { pageHref } from "./Markdown";
 import { ids } from "./ownership";
 import { PropertyDisplay, propertyText } from "./Properties";
 import type { PageSummary } from "./types";
+import { Button } from "./components/ui/primitives";
+
 const value = (page: PageSummary, key: string) =>
   typeof page.properties?.[key] === "string"
     ? (page.properties[key] as string)
     : "";
+
 export function githubFileHref(destination: PageSummary): string | undefined {
   const repo = value(destination, "github_repository"),
     branch = value(destination, "github_branch"),
@@ -31,6 +35,7 @@ export function githubFileHref(destination: PageSummary): string | undefined {
     return undefined;
   return `https://github.com/${repo}/blob/${encodeURIComponent(branch)}/${path.split("/").map(encodeURIComponent).join("/")}`;
 }
+
 export function documentDestinations(
   document: PageSummary,
   pages: PageSummary[],
@@ -86,6 +91,14 @@ export function documentDestinations(
         ),
     );
 }
+
+function syncChipClass(status: string): string {
+  if (status === "current") return "pc-chip pc-chip--published";
+  if (status === "behind" || status === "pending") return "pc-chip pc-chip--warn";
+  if (status === "diverged") return "pc-chip pc-chip--danger";
+  return "pc-chip pc-chip--neutral";
+}
+
 export default function RepositoryFiles({
   pages,
   state,
@@ -163,40 +176,52 @@ export default function RepositoryFiles({
         ].filter(Boolean),
       ),
     ].sort();
+
   return (
     <section
-      className="catalog-page repository-files"
+      className="catalog-page space-y-5"
       aria-label="Repository files catalog"
     >
-      <div className="page-eyebrow">PUBLISHED CATALOG</div>
-      <h1 className="page-title">Repository files</h1>
-      <p className="page-summary">
-        Authoritative documents and their GitHub copies. Status reflects
-        the last recorded check in this publication; GitHub is not checked live.
-      </p>
-      <nav className="catalog-tabs" aria-label="Catalogs">
+      <header className="space-y-1.5">
+        <span className="pc-chip pc-chip--accent uppercase tracking-wider">
+          Published catalog
+        </span>
+        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight m-0">
+          Repository files
+        </h1>
+        <p className="text-sm sm:text-base text-[var(--pc-text-muted)] m-0">
+          Authoritative documents and their GitHub copies. Status reflects the
+          last recorded check in this publication; GitHub is not checked live.
+        </p>
+      </header>
+
+      <nav className="pc-tabs-list" aria-label="Catalogs">
         {catalogTypes.map((type) => (
           <a
             key={type}
             href={catalogHref({ type }, publication)}
             aria-current={type === state.type ? "page" : undefined}
+            className="pc-tabs-tab"
           >
             {catalogLabels[type]}
           </a>
         ))}
       </nav>
-      <div className="catalog-filters">
-        <label>
-          Search catalog
+
+      <div className="pc-card p-4 flex flex-wrap items-end gap-3">
+        <label className="flex-1 min-w-[180px] space-y-1 text-xs font-medium text-[var(--pc-text-muted)]">
+          <span>Search catalog</span>
           <input
             type="search"
+            className="pc-input"
             value={state.query}
             onChange={(event) => update({ query: event.target.value })}
           />
         </label>
-        <label>
-          Repository
+        <label className="min-w-[150px] space-y-1 text-xs font-medium text-[var(--pc-text-muted)]">
+          <span>Repository</span>
           <select
+            className="pc-select"
             aria-label="Repository"
             value={state.repository || ""}
             onChange={(event) => update({ repository: event.target.value })}
@@ -211,9 +236,10 @@ export default function RepositoryFiles({
             ))}
           </select>
         </label>
-        <label>
-          Document type
+        <label className="min-w-[140px] space-y-1 text-xs font-medium text-[var(--pc-text-muted)]">
+          <span>Document type</span>
           <select
+            className="pc-select"
             aria-label="Document type"
             value={state.documentType || ""}
             onChange={(event) => update({ documentType: event.target.value })}
@@ -228,9 +254,10 @@ export default function RepositoryFiles({
             ))}
           </select>
         </label>
-        <label>
-          Sync status
+        <label className="min-w-[130px] space-y-1 text-xs font-medium text-[var(--pc-text-muted)]">
+          <span>Sync status</span>
           <select
+            className="pc-select"
             aria-label="Sync status"
             value={state.syncStatus || ""}
             onChange={(event) => update({ syncStatus: event.target.value })}
@@ -243,9 +270,10 @@ export default function RepositoryFiles({
             )}
           </select>
         </label>
-        <label>
-          Lifecycle
+        <label className="min-w-[130px] space-y-1 text-xs font-medium text-[var(--pc-text-muted)]">
+          <span>Lifecycle</span>
           <select
+            className="pc-select"
             aria-label="Lifecycle"
             value={state.lifecycle}
             onChange={(event) => update({ lifecycle: event.target.value })}
@@ -260,9 +288,10 @@ export default function RepositoryFiles({
             ))}
           </select>
         </label>
-        <label>
-          Sort
+        <label className="min-w-[120px] space-y-1 text-xs font-medium text-[var(--pc-text-muted)]">
+          <span>Sort</span>
           <select
+            className="pc-select"
             aria-label="Sort"
             value={state.sort}
             onChange={(event) => update({ sort: event.target.value })}
@@ -271,15 +300,17 @@ export default function RepositoryFiles({
             <option value="-title">Name ↓</option>
           </select>
         </label>
-        <label className="catalog-checkbox">
+        <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--pc-text)] py-2 cursor-pointer">
           <input
             type="checkbox"
             checked={state.missingOwner}
             onChange={(event) => update({ missingOwner: event.target.checked })}
           />
-          Missing owner
+          <span>Missing owner</span>
         </label>
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={() =>
             update({
               query: "",
@@ -291,131 +322,172 @@ export default function RepositoryFiles({
             })
           }
         >
+          <X size={13} aria-hidden="true" />
           Clear filters
-        </button>
+        </Button>
       </div>
-      <p role="status">
+
+      <p
+        role="status"
+        className="text-xs font-medium text-[var(--pc-text-muted)] m-0 tabular-nums"
+      >
         {matches.length} {matches.length === 1 ? "document" : "documents"}
         {rows.length
           ? ` · ${state.offset + 1}–${Math.min(state.offset + 50, matches.length)}`
           : ""}
       </p>
+
       {!matches.length && (
-        <p>
+        <p className="pc-card p-6 text-center text-sm text-[var(--pc-text-muted)] m-0">
           No matching repository files. Publish a repository document and its
           destinations to add them here.
         </p>
       )}
+
       {matches.length > 0 && !rows.length && (
-        <p>
+        <p className="pc-card p-6 text-center text-sm text-[var(--pc-text-muted)] m-0">
           No documents at this offset.{" "}
-          <a href={catalogHref({ ...state, offset: 0 }, publication)}>
+          <a
+            href={catalogHref({ ...state, offset: 0 }, publication)}
+            className="text-[var(--pc-accent)] font-medium hover:underline"
+          >
             Return to first page
           </a>
         </p>
       )}
-      <div className="repository-document-list">
+
+      <div className="space-y-4">
         {rows.map(({ document, destinations }) => (
-          <article className="repository-document" key={document.page}>
-            <h2>
-              <a href={pageHref(document.slug, publication)}>
-                {document.title}
-              </a>
-            </h2>
-            <p>
-              {propertyText(document.properties?.document_type)} ·{" "}
-              {propertyText(document.properties?.output_mode)} ·{" "}
-              {propertyText(document.properties?.lifecycle_status)}
-            </p>
-            <div className="repository-owner">
-              Owner:{" "}
-              <PropertyDisplay
-                name="accountable_owners"
-                value={document.properties?.accountable_owners}
-                pages={pages}
-                publication={publication}
-              />
+          <article className="pc-card p-4 sm:p-5 space-y-3" key={document.page}>
+            <div className="space-y-1">
+              <h2 className="text-base font-semibold m-0">
+                <a
+                  href={pageHref(document.slug, publication)}
+                  className="text-[var(--pc-text)] hover:text-[var(--pc-accent)] hover:underline no-underline"
+                >
+                  {document.title}
+                </a>
+              </h2>
+              <p className="text-xs text-[var(--pc-text-muted)] m-0">
+                {propertyText(document.properties?.document_type)} ·{" "}
+                {propertyText(document.properties?.output_mode)} ·{" "}
+                {propertyText(document.properties?.lifecycle_status)}
+              </p>
+              <div className="text-xs text-[var(--pc-text-muted)]">
+                Owner:{" "}
+                <PropertyDisplay
+                  name="accountable_owners"
+                  value={document.properties?.accountable_owners}
+                  pages={pages}
+                  publication={publication}
+                />
+              </div>
             </div>
-            {!destinations.length && <p>No GitHub destinations recorded.</p>}
-            <ul className="repository-destinations">
-              {destinations
-                .filter(matchesDestination)
-                .map(
-                  ({
-                    destination,
-                    observation,
-                    status,
-                    sourceChanged,
-                    destinationChanged,
-                  }) => (
-                    <li key={destination.page}>
-                      <div>
-                        <a href={pageHref(destination.slug, publication)}>
-                          {destination.title}
-                        </a>
-                        <p>
-                          {value(destination, "github_repository")} /{" "}
-                          <code>{value(destination, "github_path")}</code> ·
-                          branch{" "}
-                          <code>{value(destination, "github_branch")}</code> ·{" "}
-                          {propertyText(
-                            destination.properties?.lifecycle_status,
-                          )}
-                          {githubFileHref(destination) && (
+
+            {!destinations.length && (
+              <p className="text-xs text-[var(--pc-text-muted)] m-0">
+                No GitHub destinations recorded.
+              </p>
+            )}
+
+            {destinations.length > 0 && (
+              <ul className="space-y-2 list-none p-0 m-0 pt-2 border-t border-[var(--pc-border)]">
+                {destinations
+                  .filter(matchesDestination)
+                  .map(
+                    ({
+                      destination,
+                      observation,
+                      status,
+                      sourceChanged,
+                      destinationChanged,
+                    }) => (
+                      <li
+                        key={destination.page}
+                        className="rounded-lg border border-[var(--pc-border)] bg-[var(--pc-surface-subtle)]/40 p-3 flex flex-col sm:flex-row sm:items-start justify-between gap-3 text-xs"
+                      >
+                        <div className="space-y-1 min-w-0">
+                          <a
+                            href={pageHref(destination.slug, publication)}
+                            className="font-medium text-sm text-[var(--pc-text)] hover:text-[var(--pc-accent)] hover:underline no-underline"
+                          >
+                            {destination.title}
+                          </a>
+                          <p className="text-[var(--pc-text-muted)] m-0 break-all">
+                            {value(destination, "github_repository")} /{" "}
+                            <code>{value(destination, "github_path")}</code> ·
+                            branch{" "}
+                            <code>{value(destination, "github_branch")}</code> ·{" "}
+                            {propertyText(
+                              destination.properties?.lifecycle_status,
+                            )}
+                            {githubFileHref(destination) && (
+                              <>
+                                {" "}
+                                ·{" "}
+                                <a
+                                  href={githubFileHref(destination)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-0.5 text-[var(--pc-accent)] hover:underline"
+                                >
+                                  Open GitHub file
+                                  <ExternalLink size={11} aria-hidden="true" />
+                                </a>
+                              </>
+                            )}
+                          </p>
+                        </div>
+                        <div className="sm:text-right space-y-1 shrink-0">
+                          <strong className={syncChipClass(status)}>
+                            {status}
+                          </strong>
+                          {observation ? (
                             <>
-                              {" "}
-                              ·{" "}
+                              <p className="text-[var(--pc-text-muted)] m-0">
+                                Checked{" "}
+                                <time dateTime={value(observation, "checked_at")}>
+                                  {value(observation, "checked_at")}
+                                </time>
+                              </p>
                               <a
-                                href={githubFileHref(destination)}
-                                target="_blank"
-                                rel="noopener noreferrer"
+                                href={pageHref(observation.slug, publication)}
+                                className="text-[var(--pc-accent)] hover:underline font-medium"
                               >
-                                Open GitHub file
+                                Sync evidence
                               </a>
+                              {destinationChanged && (
+                                <p className="text-[var(--pc-warn)] m-0">
+                                  Destination changed since the last check;
+                                  needs recheck.
+                                </p>
+                              )}
+                              {sourceChanged && (
+                                <p className="text-[var(--pc-warn)] m-0">
+                                  Source revision differs from the last
+                                  synchronized revision.
+                                </p>
+                              )}
                             </>
-                          )}
-                        </p>
-                      </div>
-                      <div>
-                        <strong>{status}</strong>
-                        {observation ? (
-                          <>
-                            <p>
-                              Checked{" "}
-                              <time dateTime={value(observation, "checked_at")}>
-                                {value(observation, "checked_at")}
-                              </time>
+                          ) : (
+                            <p className="text-[var(--pc-text-muted)] m-0">
+                              No check recorded.
                             </p>
-                            <a href={pageHref(observation.slug, publication)}>
-                              Sync evidence
-                            </a>
-                            {destinationChanged && (
-                              <p>
-                                Destination changed since the last check; needs
-                                recheck.
-                              </p>
-                            )}
-                            {sourceChanged && (
-                              <p>
-                                Source revision differs from the last
-                                synchronized revision.
-                              </p>
-                            )}
-                          </>
-                        ) : (
-                          <p>No check recorded.</p>
-                        )}
-                      </div>
-                    </li>
-                  ),
-                )}
-            </ul>
+                          )}
+                        </div>
+                      </li>
+                    ),
+                  )}
+              </ul>
+            )}
           </article>
         ))}
       </div>
-      <nav className="catalog-pagination" aria-label="Catalog pagination">
+
+      <nav className="flex items-center gap-2" aria-label="Catalog pagination">
         {state.offset > 0 && (
           <a
+            className="pc-btn pc-btn--secondary pc-btn--sm"
             href={catalogHref(
               { ...state, offset: Math.max(0, state.offset - 50) },
               publication,
@@ -426,6 +498,7 @@ export default function RepositoryFiles({
         )}
         {state.offset + 50 < matches.length && (
           <a
+            className="pc-btn pc-btn--secondary pc-btn--sm"
             href={catalogHref(
               { ...state, offset: state.offset + 50 },
               publication,

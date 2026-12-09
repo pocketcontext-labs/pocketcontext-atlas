@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, SearchChangedError, type SearchPage } from "./api";
 import { pageHref } from "./Markdown";
 import { highlightSearchText, searchExcerpt } from "./searchText";
+import { Button } from "./components/ui/primitives";
 
 function HighlightedText({ text, query }: { text: string; query: string }) {
   return highlightSearchText(text, query).map((part, index) =>
@@ -14,10 +15,12 @@ function HighlightedText({ text, query }: { text: string; query: string }) {
     ),
   );
 }
+
 export function searchHref(query: string, publication?: string, slug = "") {
   const url = pageHref(slug, publication);
   return `${url}${url.includes("?") ? "&" : "?"}q=${encodeURIComponent(query)}`;
 }
+
 export default function SearchResults({
   publication,
   query,
@@ -37,6 +40,7 @@ export default function SearchResults({
   const request = useRef(0);
   const savedScroll = useRef(0);
   const savedFocus = useRef("");
+
   useEffect(() => {
     const own = ++request.current;
     savedScroll.current = 0;
@@ -74,6 +78,7 @@ export default function SearchResults({
       request.current++;
     };
   }, [publication, query, retry, epoch]);
+
   useEffect(() => {
     if (!visible) return;
     const frame = requestAnimationFrame(() => {
@@ -87,6 +92,7 @@ export default function SearchResults({
     });
     return () => cancelAnimationFrame(frame);
   }, [visible, query, publication]);
+
   const more = async () => {
     if (!publication || !result || busy) return;
     const own = ++request.current;
@@ -121,48 +127,74 @@ export default function SearchResults({
       if (own === request.current) setBusy(false);
     }
   };
+
   return (
     <section
-      className="search-view"
+      className="space-y-5"
       hidden={!visible}
       aria-label="Search results"
       aria-busy={busy}
     >
-      <div className="page-eyebrow">PUBLISHED KNOWLEDGE</div>
-      <h1 className="page-title">Search results</h1>
-      <p className="page-summary">Matches for “{query}”</p>
-      <p className="search-status" role="status">
+      <header className="space-y-1.5">
+        <span className="pc-chip pc-chip--accent uppercase tracking-wider">
+          Published knowledge
+        </span>
+        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight m-0">
+          Search results
+        </h1>
+        <p className="text-sm sm:text-base text-[var(--pc-text-muted)] m-0">
+          Matches for “{query}”
+        </p>
+      </header>
+
+      <p
+        className="text-xs font-medium text-[var(--pc-text-muted)] m-0 tabular-nums"
+        role="status"
+      >
         {busy
           ? "Searching…"
           : result
             ? `${result.hits.length}${result.hasMore ? "+" : ""} results`
             : ""}
       </p>
+
       {error && (
-        <div role="alert" className="search-error">
-          {error}{" "}
-          <button
+        <div
+          role="alert"
+          className="pc-card p-4 bg-[var(--pc-danger-soft)] text-[var(--pc-danger)] flex items-center justify-between gap-3 flex-wrap text-sm"
+        >
+          <span>{error}</span>
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => {
               if (result && !changed) void more();
               else setRetry((n) => n + 1);
             }}
           >
             {changed ? "Restart search" : "Retry search"}
-          </button>
+          </Button>
         </div>
       )}
+
       {result && !result.hits.length && (
-        <p>No published pages match. Try fewer or different words.</p>
+        <p className="pc-card p-6 text-center text-sm text-[var(--pc-text-muted)] m-0">
+          No published pages match. Try fewer or different words.
+        </p>
       )}
-      <ol className="search-results">
+
+      <ol className="search-results space-y-3 list-none p-0 m-0">
         {result?.hits.map((hit) => (
-          <li key={hit.id}>
-            <span className="page-eyebrow">{hit.kind}</span>
-            <h2>
+          <li key={hit.id} className="pc-card p-4 space-y-1.5">
+            <span className="pc-chip pc-chip--neutral uppercase tracking-wider">
+              {hit.kind}
+            </span>
+            <h2 className="text-base font-semibold m-0">
               <a
                 data-search-hit={hit.id}
                 aria-label={hit.title}
                 href={searchHref(query, publication, hit.slug)}
+                className="text-[var(--pc-text)] hover:text-[var(--pc-accent)] hover:underline no-underline"
                 onClick={() => {
                   savedFocus.current = hit.id;
                   savedScroll.current =
@@ -172,7 +204,7 @@ export default function SearchResults({
                 <HighlightedText text={hit.title} query={query} />
               </a>
             </h2>
-            <p className="search-excerpt">
+            <p className="search-excerpt line-clamp-3 text-sm text-[var(--pc-text-muted)] m-0 leading-relaxed">
               <HighlightedText
                 text={searchExcerpt(hit.excerpt)}
                 query={query}
@@ -181,14 +213,15 @@ export default function SearchResults({
           </li>
         ))}
       </ol>
+
       {result?.hasMore && !error && (
-        <button
-          className="secondary-button"
+        <Button
+          variant="secondary"
           disabled={busy}
           onClick={() => void more()}
         >
           Load more results
-        </button>
+        </Button>
       )}
     </section>
   );

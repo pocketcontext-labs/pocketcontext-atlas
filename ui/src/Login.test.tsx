@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, pb } from "./api";
@@ -317,6 +318,61 @@ it("redeems the six-digit Drop code against its own pending request", async () =
   fireEvent.change(await screen.findByLabelText("Six-digit email code"), { target: { value: "123456" } });
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
   await waitFor(() => expect(api.loginEmailCode).toHaveBeenCalledExactlyOnceWith("test-otp-id", "123456"));
+});
+
+it("hides the traditional login form while completing a Drop callback", async () => {
+  vi.mocked(api.loginMode).mockImplementation(async (onDropSignIn) => {
+    onDropSignIn?.(true);
+    return "email-code";
+  });
+  let finishDrop!: () => void;
+  const signIn = vi.spyOn(api, "loginWithDrop").mockImplementation(
+    () =>
+      new Promise<void>((resolve) => {
+        finishDrop = resolve;
+      }),
+  );
+  history.replaceState(null, "", "/#code=synthetic-code&state=synthetic-state");
+  render(
+    <StrictMode>
+      <Login />
+    </StrictMode>,
+  );
+
+  expect(within(screen.getByRole("main")).getByRole("status")).toHaveTextContent(
+    "Signing in with Drop…",
+  );
+  expect(screen.queryByRole("link", { name: "Sign in with Drop" })).toBeNull();
+  expect(screen.queryByLabelText("Email")).toBeNull();
+
+  await waitFor(() =>
+    expect(signIn).toHaveBeenCalledExactlyOnceWith(
+      "synthetic-code",
+      "synthetic-state",
+    ),
+  );
+  expect(within(screen.getByRole("main")).getByRole("status")).toHaveTextContent(
+    "Signing in with Drop…",
+  );
+  expect(screen.queryByRole("link", { name: "Sign in with Drop" })).toBeNull();
+  expect(screen.queryByLabelText("Email")).toBeNull();
+
+  finishDrop();
+  await Promise.resolve();
+  expect(screen.queryByLabelText("Email")).toBeNull();
+});
+
+it("shows the normal login form when a callback hash is present but Drop sign-in is disabled", async () => {
+  vi.mocked(api.loginMode).mockImplementation(async (onDropSignIn) => {
+    onDropSignIn?.(false);
+    return "email-code";
+  });
+  const signIn = vi.spyOn(api, "loginWithDrop").mockResolvedValue(undefined);
+  history.replaceState(null, "", "/#code=synthetic-code&state=synthetic-state");
+  render(<Login />);
+
+  expect(await screen.findByLabelText("Email")).toBeInTheDocument();
+  expect(signIn).not.toHaveBeenCalled();
 });
 
 it("offers email sign-in after the Drop callback fails", async () => {

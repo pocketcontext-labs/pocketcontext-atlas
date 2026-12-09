@@ -38,6 +38,7 @@ func Hooks() appserver.Hooks {
 			server.RegisterDatabaseBytes(app, data, ctx.LivePath)
 			return nil
 		},
+		MCPRedirectExceptions: atlasruntime.MCPRedirectExceptions,
 	}
 }
 

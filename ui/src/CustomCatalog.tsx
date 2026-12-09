@@ -8,7 +8,6 @@ import {
 } from "./Properties";
 import { navigationGroups, type NavigationGroup } from "./navigation";
 import type { PageSummary, PropertyValue } from "./types";
-import "./customCatalog.css";
 
 export function catalogColumnValue(
   page: PageSummary,
@@ -18,6 +17,7 @@ export function catalogColumnValue(
     ? page[key as "title" | "summary" | "slug" | "kind"]
     : page.properties?.[key];
 }
+
 export function customCatalogRows(
   group: NavigationGroup,
   pages: PageSummary[],
@@ -67,6 +67,7 @@ export function customCatalogRows(
       );
     });
 }
+
 export default function CustomCatalog({
   pages,
   state,
@@ -82,11 +83,17 @@ export default function CustomCatalog({
   const group = groups.find((item) => item.id === state.custom);
   if (!group)
     return (
-      <section className="catalog-page" aria-label="Catalog unavailable">
-        <h1 className="page-title">Catalog unavailable</h1>
-        <p>This catalog is not available in this publication.</p>
+      <section
+        className="catalog-page pc-card p-6 space-y-2"
+        aria-label="Catalog unavailable"
+      >
+        <h1 className="text-xl font-semibold m-0">Catalog unavailable</h1>
+        <p className="text-sm text-[var(--pc-text-muted)] m-0">
+          This catalog is not available in this publication.
+        </p>
       </section>
     );
+
   const fields = group.columns.filter((key) => key !== "title");
   const sort =
     state.sort && ["title", ...fields].includes(state.sort.replace(/^-/, ""))
@@ -99,44 +106,63 @@ export default function CustomCatalog({
     if (onNavigate) onNavigate(href);
     else location.hash = href;
   };
+
   return (
     <section
-      className="catalog-page custom-catalog"
+      className="catalog-page space-y-5"
       aria-label={`${group.title} catalog`}
     >
-      <div className="page-eyebrow">PUBLISHED CATALOG</div>
-      <h1 className="page-title">{group.title}</h1>
-      {group.description && <p className="page-summary">{group.description}</p>}
-      {group.definition && (
-        <p>
-          <a href={pageHref(group.definition.slug, publication)}>
-            About this catalog
-          </a>
-        </p>
-      )}
-      <nav className="catalog-tabs" aria-label="Custom catalogs">
+      <header className="space-y-1.5">
+        <span className="pc-chip pc-chip--accent uppercase tracking-wider">
+          Published catalog
+        </span>
+        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight m-0">
+          {group.title}
+        </h1>
+        {group.description && (
+          <p className="text-sm sm:text-base text-[var(--pc-text-muted)] m-0">
+            {group.description}
+          </p>
+        )}
+        {group.definition && (
+          <p className="text-xs m-0 pt-1">
+            <a
+              href={pageHref(group.definition.slug, publication)}
+              className="text-[var(--pc-accent)] font-medium hover:underline"
+            >
+              About this catalog
+            </a>
+          </p>
+        )}
+      </header>
+
+      <nav className="pc-tabs-list" aria-label="Custom catalogs">
         {groups.map((item) => (
           <a
             key={item.id}
             href={catalogHref({ custom: item.id }, publication)}
             aria-current={item.id === group.id ? "page" : undefined}
+            className="pc-tabs-tab"
           >
             {item.title}
           </a>
         ))}
       </nav>
-      <div className="catalog-filters">
-        <label>
-          Search catalog
+
+      <div className="pc-card p-4 flex flex-wrap items-end gap-3">
+        <label className="flex-1 min-w-[180px] space-y-1 text-xs font-medium text-[var(--pc-text-muted)]">
+          <span>Search catalog</span>
           <input
             type="search"
+            className="pc-input"
             value={state.query}
             onChange={(event) => update({ query: event.target.value })}
           />
         </label>
-        <label>
-          Sort
+        <label className="min-w-[150px] space-y-1 text-xs font-medium text-[var(--pc-text-muted)]">
+          <span>Sort</span>
           <select
+            className="pc-select"
             aria-label="Sort"
             value={sort}
             onChange={(event) => update({ sort: event.target.value })}
@@ -152,26 +178,38 @@ export default function CustomCatalog({
           </select>
         </label>
       </div>
-      <p role="status">
+
+      <p
+        role="status"
+        className="text-xs font-medium text-[var(--pc-text-muted)] m-0 tabular-nums"
+      >
         {matches.length} {matches.length === 1 ? "page" : "pages"}
         {rows.length > 0
           ? ` · ${state.offset + 1}–${state.offset + rows.length}`
           : ""}
       </p>
+
       {!matches.length && (
-        <p>No pages match this catalog in this publication.</p>
+        <p className="pc-card p-6 text-center text-sm text-[var(--pc-text-muted)] m-0">
+          No pages match this catalog in this publication.
+        </p>
       )}
+
       {matches.length > 0 && !rows.length && (
-        <p>
+        <p className="pc-card p-6 text-center text-sm text-[var(--pc-text-muted)] m-0">
           No pages at this offset.{" "}
-          <a href={catalogHref({ ...state, offset: 0 }, publication)}>
+          <a
+            href={catalogHref({ ...state, offset: 0 }, publication)}
+            className="text-[var(--pc-accent)] font-medium hover:underline"
+          >
             Return to first page
           </a>
         </p>
       )}
+
       {rows.length > 0 && (
-        <div className="custom-catalog-table">
-          <table>
+        <div className="atlas-table-wrap">
+          <table className="atlas-table">
             <thead>
               <tr>
                 <th scope="col">Name</th>
@@ -185,9 +223,18 @@ export default function CustomCatalog({
             <tbody>
               {rows.map((page) => (
                 <tr key={page.page}>
-                  <th scope="row">
-                    <a href={pageHref(page.slug, publication)}>{page.title}</a>
-                    {!fields.length && page.summary && <p>{page.summary}</p>}
+                  <th scope="row" className="font-medium">
+                    <a
+                      href={pageHref(page.slug, publication)}
+                      className="text-[var(--pc-text)] hover:text-[var(--pc-accent)] hover:underline no-underline"
+                    >
+                      {page.title}
+                    </a>
+                    {!fields.length && page.summary && (
+                      <p className="text-xs font-normal text-[var(--pc-text-muted)] mt-1 mb-0">
+                        {page.summary}
+                      </p>
+                    )}
                   </th>
                   {fields.map((key) => (
                     <td key={key}>
@@ -205,9 +252,11 @@ export default function CustomCatalog({
           </table>
         </div>
       )}
-      <nav className="catalog-pagination" aria-label="Catalog pagination">
+
+      <nav className="flex items-center gap-2" aria-label="Catalog pagination">
         {state.offset > 0 && (
           <a
+            className="pc-btn pc-btn--secondary pc-btn--sm"
             href={catalogHref(
               { ...state, offset: Math.max(0, state.offset - 50) },
               publication,
@@ -218,6 +267,7 @@ export default function CustomCatalog({
         )}
         {state.offset + 50 < matches.length && (
           <a
+            className="pc-btn pc-btn--secondary pc-btn--sm"
             href={catalogHref(
               { ...state, offset: state.offset + 50 },
               publication,

@@ -4,6 +4,7 @@ import { evidenceHref } from "./EvidenceBrowser";
 import { AgentTextLabel, EvidenceExcerpt } from "./EvidenceExcerpt";
 import { AGENT_TEXT } from "./sourceRanges";
 import type { Passage, Source } from "./types";
+import { Button } from "./components/ui/primitives";
 
 export const AGENT_PASSAGE_PAGE = 20;
 const literal = (value: string) => `'${value.replaceAll("'", "''")}'`;
@@ -28,7 +29,7 @@ export interface AgentRendition {
   notes?: unknown;
   created: string;
 }
-/** Read the recorded conversion provenance; notes are agent-supplied data, never markup. */
+
 export function renditionNotes(notes: unknown): {
   tool: string;
   conversion: string;
@@ -53,8 +54,6 @@ export function renditionNotes(notes: unknown): {
   };
 }
 
-/** Source page for an original without a text rendition (PDF, image, audio, …).
- * Nothing is decoded from the original; its extracted text is the agent's. */
 export function AgentTextSource({
   space,
   source,
@@ -80,6 +79,7 @@ export function AgentTextSource({
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
   useEffect(() => {
     const controller = new AbortController();
     const token = pb.authStore.token;
@@ -113,8 +113,8 @@ export function AgentTextSource({
       active = false;
       controller.abort();
     };
-    // A newly cited passage can belong to text extracted after this page loaded.
   }, [space, source, cited?.id]);
+
   const load = (rendition: string, offset: number) => {
     let active = true;
     setBusy(true);
@@ -151,37 +151,57 @@ export function AgentTextSource({
       active = false;
     };
   };
+
   useEffect(() => {
     setPassages(null);
     if (version) return load(version, 0);
   }, [version]);
+
   const selected = renditions?.find((item) => item.id === version);
   const provenance = renditionNotes(selected?.notes);
   const shown = passages?.rendition === version ? passages.rows : [];
+
   return (
-    <div className="agent-text-source">
-      <section className="source-original" aria-label="Original file">
-        <p className="source-range-note">
+    <div className="space-y-5">
+      <section
+        className="pc-card p-4 sm:p-5 space-y-3 bg-[var(--pc-surface-subtle)]/50"
+        aria-label="Original file"
+      >
+        <p className="text-xs text-[var(--pc-text-muted)] m-0 leading-relaxed">
           This original is not a text file, so it is not previewed here.
           Download it to open it in its own application.
         </p>
-        <dl>
-          <dt>Format</dt>
-          <dd>{source.media_type || "Unknown"}</dd>
-          <dt>Size</dt>
-          <dd>{size === undefined ? "Checking…" : formatBytes(size)}</dd>
-          <dt>Original file</dt>
-          <dd>{source.original_name}</dd>
+        <dl className="grid grid-cols-1 sm:grid-cols-[120px_1fr] gap-x-4 gap-y-1.5 text-xs m-0">
+          <dt className="text-[var(--pc-text-muted)] font-medium">Format</dt>
+          <dd className="m-0 font-mono">{source.media_type || "Unknown"}</dd>
+          <dt className="text-[var(--pc-text-muted)] font-medium">Size</dt>
+          <dd className="m-0 tabular-nums">
+            {size === undefined ? "Checking…" : formatBytes(size)}
+          </dd>
+          <dt className="text-[var(--pc-text-muted)] font-medium">
+            Original file
+          </dt>
+          <dd className="m-0 break-all">{source.original_name}</dd>
         </dl>
       </section>
+
       {citedRequested &&
         (citedLoading ? (
-          <p role="status">Checking cited passage…</p>
+          <p role="status" className="text-sm text-[var(--pc-text-muted)] m-0">
+            Checking cited passage…
+          </p>
         ) : cited ? (
-          <section className="agent-text-cited" aria-label="Cited passage">
-            <p>
-              <strong>Cited passage</strong>
-              <span>{cited.locator}</span>
+          <section
+            className="pc-card p-4 space-y-3 border-[var(--pc-accent)]/40 bg-[var(--pc-accent-soft)]/30"
+            aria-label="Cited passage"
+          >
+            <p className="m-0 flex items-center gap-2 text-xs">
+              <strong className="font-semibold text-[var(--pc-accent)]">
+                Cited passage
+              </strong>
+              <span className="text-[var(--pc-text-muted)]">
+                {cited.locator}
+              </span>
             </p>
             <EvidenceExcerpt
               body={cited.body}
@@ -190,37 +210,58 @@ export function AgentTextSource({
             />
           </section>
         ) : (
-          <p className="source-range-note" role="status">
+          <p
+            className="pc-card p-3.5 text-xs text-[var(--pc-text-muted)] m-0"
+            role="status"
+          >
             This passage is unavailable for this original.
           </p>
         ))}
+
       {renditions === null ? (
-        <p role="status">Checking extracted text…</p>
+        <p role="status" className="text-sm text-[var(--pc-text-muted)] m-0">
+          Checking extracted text…
+        </p>
       ) : !renditions.length ? (
         !error && (
-          <p className="source-range-note" role="status">
-            <strong className="source-badge">Needs extraction</strong> No text
-            has been extracted from this original yet. Your agent converts it
-            and runs <code>pocketcontext extract</code>.
+          <p
+            className="pc-card p-4 text-xs text-[var(--pc-text-muted)] leading-relaxed m-0"
+            role="status"
+          >
+            <strong className="pc-chip pc-chip--warn mr-2">
+              Needs extraction
+            </strong>
+            No text has been extracted from this original yet. Your agent
+            converts it and runs <code>pocketcontext extract</code>.
           </p>
         )
       ) : (
         <section
-          className="agent-text-passages"
+          className="space-y-4"
           aria-label="Agent-derived passages"
         >
-          <h2>Extracted text</h2>
-          <AgentTextLabel />
-          <p className="source-range-note">
-            Passages come from text your agent produced from this original.
-            Their locators refer to that text, not to the original file.
-          </p>
-          <dl>
-            <dt>Version</dt>
-            <dd>
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-lg font-semibold tracking-tight m-0">
+                Extracted text
+              </h2>
+              <AgentTextLabel />
+            </div>
+            <p className="text-xs text-[var(--pc-text-muted)] m-0">
+              Passages come from text your agent produced from this original.
+              Their locators refer to that text, not to the original file.
+            </p>
+          </div>
+
+          <dl className="pc-card p-4 grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-x-4 gap-y-2 text-xs m-0">
+            <dt className="text-[var(--pc-text-muted)] font-medium self-center">
+              Version
+            </dt>
+            <dd className="m-0">
               {renditions.length > 1 ? (
                 <select
                   aria-label="Extracted text version"
+                  className="pc-select w-auto! min-h-[30px]! py-1! text-xs!"
                   value={version}
                   onChange={(event) => setVersion(event.target.value)}
                 >
@@ -236,52 +277,77 @@ export function AgentTextSource({
             </dd>
             {provenance.tool && (
               <>
-                <dt>Converted by</dt>
-                <dd>{provenance.tool}</dd>
+                <dt className="text-[var(--pc-text-muted)] font-medium">
+                  Converted by
+                </dt>
+                <dd className="m-0">{provenance.tool}</dd>
               </>
             )}
             {provenance.conversion && (
               <>
-                <dt>Conversion</dt>
-                <dd>{provenance.conversion}</dd>
+                <dt className="text-[var(--pc-text-muted)] font-medium">
+                  Conversion
+                </dt>
+                <dd className="m-0">{provenance.conversion}</dd>
               </>
             )}
             {provenance.original_sha256 && (
               <>
-                <dt>Converted from SHA-256</dt>
-                <dd>{provenance.original_sha256}</dd>
+                <dt className="text-[var(--pc-text-muted)] font-medium">
+                  Converted from SHA-256
+                </dt>
+                <dd className="m-0 font-mono break-all">
+                  {provenance.original_sha256}
+                </dd>
               </>
             )}
           </dl>
-          <ol className="agent-text-list">
+
+          <ol className="agent-text-list space-y-3 list-none p-0 m-0">
             {shown.map((row) => (
               <li
                 key={row.id}
-                className={row.id === cited?.id ? "cited" : undefined}
+                className={`pc-card p-4 space-y-2 ${
+                  row.id === cited?.id
+                    ? "cited border-[var(--pc-accent)] bg-[var(--pc-accent-soft)]/30"
+                    : ""
+                }`}
               >
                 <a
-                  className="evidence-locator"
+                  className="inline-block text-xs font-medium text-[var(--pc-accent)] hover:underline"
                   href={evidenceHref("passages", row.id, "", publication)}
                 >
                   {row.locator || `Passage ${row.ordinal}`}
                 </a>
-                <pre className="evidence-excerpt source-text">{row.body}</pre>
+                <pre className="source-text">{row.body}</pre>
               </li>
             ))}
           </ol>
+
           {passages?.rendition === version && passages.more && (
-            <button
-              className="secondary-button"
+            <Button
+              variant="secondary"
               disabled={busy}
               onClick={() => load(version, shown.length)}
             >
               Load more passages
-            </button>
+            </Button>
           )}
-          {busy && <p role="status">Loading passages…</p>}
+          {busy && (
+            <p role="status" className="text-xs text-[var(--pc-text-muted)] m-0">
+              Loading passages…
+            </p>
+          )}
         </section>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p
+          role="alert"
+          className="pc-card p-3.5 bg-[var(--pc-danger-soft)] text-[var(--pc-danger)] text-sm m-0"
+        >
+          {error}
+        </p>
+      )}
     </div>
   );
 }

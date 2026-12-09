@@ -30,10 +30,12 @@ export function SourceContent({
   );
   const markdown = isMarkdownSource(source);
   const shownText = verified?.text ?? text;
+
   useEffect(() => {
     manualView.current = false;
     setExact(false);
   }, [text, passage?.id]);
+
   useEffect(() => {
     if (!verified) return;
     const target = content.current?.querySelector<HTMLElement>(
@@ -51,6 +53,7 @@ export function SourceContent({
     }
     target?.scrollIntoView?.({ block: "center" });
   }, [verified, exact, markdown]);
+
   const plain = (
     <pre className="source-text">
       {verified ? (
@@ -66,12 +69,18 @@ export function SourceContent({
       )}
     </pre>
   );
+
   return (
-    <div className="source-content" ref={content}>
+    <div className="source-content space-y-4" ref={content}>
       {passageLoading ? (
-        <p role="status">Checking cited passage…</p>
+        <p role="status" className="text-sm text-[var(--pc-text-muted)] m-0">
+          Checking cited passage…
+        </p>
       ) : passageRequested && !verified ? (
-        <p className="source-range-note" role="status">
+        <p
+          className="pc-card p-3.5 bg-[var(--pc-surface-subtle)] text-xs text-[var(--pc-text-muted)] m-0"
+          role="status"
+        >
           {!passage
             ? "This passage is unavailable for this original."
             : !isExactPassage(passage)
@@ -79,15 +88,26 @@ export function SourceContent({
               : "This passage could not be verified against the original. No source range is highlighted."}
         </p>
       ) : null}
+
       {verified && (
-        <div className="source-range-toolbar">
-          <p>
-            <strong>Cited passage</strong>
-            <span>{passage?.locator}</span>
+        <div className="pc-card px-4 py-3 flex items-center justify-between gap-3 flex-wrap bg-[var(--pc-accent-soft)]/50 border-[var(--pc-accent)]/30">
+          <p className="m-0 flex items-center gap-2 text-xs">
+            <strong className="font-semibold text-[var(--pc-accent)]">
+              Cited passage
+            </strong>
+            <span className="text-[var(--pc-text-muted)]">
+              {passage?.locator}
+            </span>
           </p>
           {markdown && (
-            <div role="group" aria-label="Source reading view">
+            <div
+              role="group"
+              aria-label="Source reading view"
+              className="pc-seg"
+            >
               <button
+                type="button"
+                className="pc-seg-item"
                 aria-pressed={!exact}
                 onClick={() => {
                   manualView.current = true;
@@ -97,6 +117,8 @@ export function SourceContent({
                 Reading view
               </button>
               <button
+                type="button"
+                className="pc-seg-item"
                 aria-pressed={exact}
                 onClick={() => {
                   manualView.current = true;
@@ -109,8 +131,9 @@ export function SourceContent({
           )}
         </div>
       )}
+
       {markdown && !exact ? (
-        <div className="markdown">
+        <div className="pc-card p-5 sm:p-6 markdown">
           <Markdown
             body={shownText}
             mode="source"
@@ -120,8 +143,9 @@ export function SourceContent({
       ) : (
         plain
       )}
+
       {markdown && exact && verified && (
-        <p className="source-range-note">
+        <p className="text-xs text-[var(--pc-text-muted)] m-0">
           Exact source shows the full verified range, including Markdown syntax.
         </p>
       )}

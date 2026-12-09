@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { SlidersHorizontal, X } from "lucide-react";
 import { api, sessionGeneration, type Space } from "./api";
-import "./spaceManager.css";
 import { trapFocus } from "./readerControls";
+import { Button } from "./components/ui/primitives";
 
-/** Explain a refused change; the server's own message names a rule it enforces. */
 function failure(error: unknown): string {
   const { status, response } = (error ?? {}) as {
     status?: number;
@@ -36,9 +36,11 @@ export default function SpaceManager({
     <>
       <button
         ref={trigger}
-        className="space-manage-button"
+        type="button"
+        className="pc-btn pc-btn--ghost pc-btn--sm px-2! py-1! text-xs!"
         onClick={() => setOpen(true)}
       >
+        <SlidersHorizontal size={12} aria-hidden="true" />
         Manage spaces
       </button>
       {open &&
@@ -80,10 +82,12 @@ function SpaceDialog({
   const [archive, setArchive] = useState<Space | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const active = () => alive.current && identity.current === sessionGeneration;
+
   const reload = async () => {
     const rows = await api.listSpaces();
     if (active()) setSpaces(rows);
   };
+
   useEffect(() => {
     alive.current = true;
     dialog.current?.showModal();
@@ -99,6 +103,7 @@ function SpaceDialog({
       alive.current = false;
     };
   }, []);
+
   const run = async (
     operation: () => Promise<{ id: string }>,
     success: string,
@@ -122,7 +127,6 @@ function SpaceDialog({
     } catch (e) {
       if (!active()) return;
       setError(failure(e));
-      // A conflict or refusal means the list is stale: show the current state.
       try {
         await reload();
       } catch {
@@ -136,12 +140,16 @@ function SpaceDialog({
       if (active()) setBusy(false);
     }
   };
+
   return (
     <dialog
       ref={dialog}
-      className="space-manager"
+      className="atlas-dialog"
       aria-labelledby="spaces-title"
-      onCancel={onClose}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
       onKeyDown={trapFocus}
       onClick={(event) => {
         if (event.target !== event.currentTarget) return;
@@ -156,219 +164,284 @@ function SpaceDialog({
         }
       }}
     >
-      <header>
+      <header className="atlas-dialog-head">
         <h2 id="spaces-title">Manage spaces</h2>
         <button
-          className="icon-button"
+          type="button"
+          className="pc-btn pc-btn--ghost pc-btn--icon"
           aria-label="Close space manager"
           onClick={onClose}
         >
-          ×
+          <X size={16} />
         </button>
       </header>
-      <p>
-        Spaces keep separate sets of sources and pages apart. The default space
-        opens whenever a link does not name one.
-      </p>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void run(() => api.createSpace(name.trim()), "Space created.", true);
-        }}
-        className="space-create-form"
-      >
-        <label>
-          New space name
-          <input
-            autoFocus
-            required
-            maxLength={200}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            disabled={busy}
-          />
-        </label>
-        <button
-          className="secondary-button"
-          disabled={busy || loading || !name.trim()}
+
+      <div className="atlas-dialog-body space-y-4">
+        <p className="text-xs sm:text-sm text-[var(--pc-text-muted)] m-0 leading-relaxed">
+          Spaces keep separate sets of sources and pages apart. The default
+          space opens whenever a link does not name one.
+        </p>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(() => api.createSpace(name.trim()), "Space created.", true);
+          }}
+          className="flex flex-col sm:flex-row sm:items-end gap-2.5"
         >
-          Create space
-        </button>
-      </form>
-      {error && <p role="alert">{error}</p>}
-      <p role="status" aria-live="polite">
-        {busy ? "Saving…" : notice}
-      </p>
-      <label className="space-archive-toggle">
-        <input
-          type="checkbox"
-          checked={showArchived}
-          onChange={(e) => setShowArchived(e.target.checked)}
-        />{" "}
-        Show archived spaces
-      </label>
-      {loading ? (
-        <p>Loading spaces…</p>
-      ) : (
-        <ul className="space-manager-list" aria-label="Spaces">
-          {spaces
-            .filter((space) => showArchived || !space.archived)
-            .map((space) => (
-              <li key={space.id}>
-                <div className="space-manager-row">
-                  <div>
-                    <strong>{space.name}</strong>
-                    <span className="space-badges">
-                      {space.is_default && (
-                        <span className="space-badge is-default">Default</span>
+          <label className="flex-1 min-w-0 block space-y-1 text-xs font-medium text-[var(--pc-text-muted)]">
+            <span>New space name</span>
+            <input
+              autoFocus
+              required
+              maxLength={200}
+              className="pc-input"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              disabled={busy}
+            />
+          </label>
+          <Button
+            variant="primary"
+            type="submit"
+            disabled={busy || loading || !name.trim()}
+          >
+            Create space
+          </Button>
+        </form>
+
+        {error && (
+          <p
+            role="alert"
+            className="text-sm rounded-lg px-3 py-2 bg-[var(--pc-danger-soft)] text-[var(--pc-danger)] m-0"
+          >
+            {error}
+          </p>
+        )}
+
+        <p
+          role="status"
+          aria-live="polite"
+          className="text-xs text-[var(--pc-accent)] m-0 min-h-[1rem]"
+        >
+          {busy ? "Saving…" : notice}
+        </p>
+
+        <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--pc-text-muted)] cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={showArchived}
+            onChange={(e) => setShowArchived(e.target.checked)}
+          />
+          <span>Show archived spaces</span>
+        </label>
+
+        {loading ? (
+          <p className="text-sm text-[var(--pc-text-muted)] m-0">
+            Loading spaces…
+          </p>
+        ) : (
+          <ul
+            className="space-y-2 list-none p-0 m-0"
+            aria-label="Spaces"
+          >
+            {spaces
+              .filter((space) => showArchived || !space.archived)
+              .map((space) => (
+                <li
+                  key={space.id}
+                  className="pc-card p-3.5 space-y-3 bg-[var(--pc-surface-subtle)]/40"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2 flex-wrap min-w-0">
+                      <strong className="text-sm font-semibold text-[var(--pc-text)] truncate">
+                        {space.name}
+                      </strong>
+                      <span className="inline-flex items-center gap-1.5 flex-wrap">
+                        {space.is_default && (
+                          <span className="space-badge pc-chip pc-chip--published">
+                            Default
+                          </span>
+                        )}
+                        {space.archived && (
+                          <span className="pc-chip pc-chip--archived">
+                            Archived
+                          </span>
+                        )}
+                        {space.id === selected && (
+                          <span className="pc-chip pc-chip--neutral">
+                            Open now
+                          </span>
+                        )}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                      {space.id !== selected && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => {
+                            void onChanged(space.id)
+                              .then(onClose)
+                              .catch(() =>
+                                setError("Could not open this space."),
+                              );
+                          }}
+                        >
+                          Open
+                        </Button>
                       )}
-                      {space.archived && (
-                        <span className="space-badge">Archived</span>
-                      )}
-                      {space.id === selected && (
-                        <span className="space-badge">Open now</span>
-                      )}
-                    </span>
-                  </div>
-                  <div className="space-manager-actions">
-                    {space.id !== selected && (
-                      <button
-                        type="button"
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         disabled={busy}
                         onClick={() => {
-                          void onChanged(space.id)
-                            .then(onClose)
-                            .catch(() =>
-                              setError("Could not open this space."),
-                            );
+                          setEditing(space.id);
+                          setNewName(space.name);
+                          setArchive(null);
                         }}
                       >
-                        Open
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => {
-                        setEditing(space.id);
-                        setNewName(space.name);
-                        setArchive(null);
-                      }}
-                    >
-                      Rename
-                    </button>
-                    {!space.is_default && !space.archived && (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() =>
-                          void run(
-                            () => api.setDefaultSpace(space),
-                            `“${space.name}” is now the default space.`,
-                          )
+                        Rename
+                      </Button>
+                      {!space.is_default && !space.archived && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() =>
+                            void run(
+                              () => api.setDefaultSpace(space),
+                              `“${space.name}” is now the default space.`,
+                            )
+                          }
+                        >
+                          Make default
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy || space.is_default}
+                        aria-describedby={
+                          space.is_default ? "space-default-rule" : undefined
                         }
+                        title={
+                          space.is_default
+                            ? "Make another space the default before archiving this one."
+                            : undefined
+                        }
+                        onClick={() => {
+                          if (space.archived)
+                            void run(
+                              () =>
+                                api.updateSpace(space, { archived: false }),
+                              "Space restored.",
+                            );
+                          else {
+                            setArchive(space);
+                            setEditing("");
+                          }
+                        }}
                       >
-                        Make default
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      disabled={busy || space.is_default}
-                      aria-describedby={
-                        space.is_default ? "space-default-rule" : undefined
-                      }
-                      title={
-                        space.is_default
-                          ? "Make another space the default before archiving this one."
-                          : undefined
-                      }
-                      onClick={() => {
-                        if (space.archived)
-                          void run(
-                            () => api.updateSpace(space, { archived: false }),
-                            "Space restored.",
-                          );
-                        else {
-                          setArchive(space);
-                          setEditing("");
-                        }
+                        {space.archived ? "Restore" : "Archive"}
+                      </Button>
+                    </div>
+                  </div>
+
+                  {editing === space.id && (
+                    <form
+                      className="flex flex-col sm:flex-row sm:items-end gap-2 pt-2 border-t border-[var(--pc-border)]"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void run(
+                          () =>
+                            api.updateSpace(space, { name: newName.trim() }),
+                          "Space renamed.",
+                        );
                       }}
                     >
-                      {space.archived ? "Restore" : "Archive"}
-                    </button>
-                  </div>
-                </div>
-                {editing === space.id && (
-                  <form
-                    className="space-rename-form"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void run(
-                        () => api.updateSpace(space, { name: newName.trim() }),
-                        "Space renamed.",
-                      );
-                    }}
-                  >
-                    <label>
-                      Space name
-                      <input
-                        autoFocus
-                        required
-                        maxLength={200}
-                        disabled={busy}
-                        value={newName}
-                        onChange={(e) => setNewName(e.target.value)}
-                      />
-                    </label>
-                    <button disabled={busy || !newName.trim()}>
-                      Save name
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => setEditing("")}
-                    >
-                      Cancel
-                    </button>
-                  </form>
-                )}
-                {archive?.id === space.id && (
-                  <div className="space-archive-confirm">
-                    <p>
-                      Archive “{space.name}”? It leaves the space selector and
-                      becomes read-only. Its sources, pages and links stay
-                      readable; restore it here to make changes again.
-                    </p>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() =>
-                        void run(
-                          () => api.updateSpace(space, { archived: true }),
-                          "Space archived. You can restore it using Show archived spaces.",
-                        )
-                      }
-                    >
-                      Confirm archive
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => setArchive(null)}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                )}
-              </li>
-            ))}
-        </ul>
-      )}
-      <p className="space-manager-hint" id="space-default-rule">
-        The default space cannot be archived; make another space the default
-        first. Archived spaces must be restored before they can become the
-        default. Archiving keeps every source, page and publication.
-      </p>
+                      <label className="flex-1 min-w-0 block space-y-1 text-xs font-medium text-[var(--pc-text-muted)]">
+                        <span>Space name</span>
+                        <input
+                          autoFocus
+                          required
+                          maxLength={200}
+                          disabled={busy}
+                          className="pc-input"
+                          value={newName}
+                          onChange={(e) => setNewName(e.target.value)}
+                        />
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          type="submit"
+                          disabled={busy || !newName.trim()}
+                        >
+                          Save name
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setEditing("")}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    </form>
+                  )}
+
+                  {archive?.id === space.id && (
+                    <div className="rounded-lg border border-[var(--pc-danger)]/30 bg-[var(--pc-danger-soft)] p-3 space-y-2.5 text-xs">
+                      <p className="text-[var(--pc-text)] m-0 leading-relaxed">
+                        Archive “{space.name}”? It leaves the space selector and
+                        becomes read-only. Its sources, pages and links stay
+                        readable; restore it here to make changes again.
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() =>
+                            void run(
+                              () => api.updateSpace(space, { archived: true }),
+                              "Space archived. You can restore it using Show archived spaces.",
+                            )
+                          }
+                        >
+                          Confirm archive
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => setArchive(null)}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </li>
+              ))}
+          </ul>
+        )}
+
+        <p
+          className="text-xs text-[var(--pc-text-muted)] leading-relaxed m-0 pt-2 border-t border-[var(--pc-border)]"
+          id="space-default-rule"
+        >
+          The default space cannot be archived; make another space the default
+          first. Archived spaces must be restored before they can become the
+          default. Archiving keeps every source, page and publication.
+        </p>
+      </div>
     </dialog>
   );
 }

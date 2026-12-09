@@ -8,7 +8,11 @@ import type { Passage, Source } from "./types";
 
 /** Marks evidence the user's agent derived from a non-text original. */
 export function AgentTextLabel() {
-  return <p className="agent-text-label">{AGENT_TEXT_LABEL}</p>;
+  return (
+    <p className="pc-chip pc-chip--info m-0">
+      {AGENT_TEXT_LABEL}
+    </p>
+  );
 }
 
 export function EvidenceExcerpt({
@@ -21,20 +25,19 @@ export function EvidenceExcerpt({
   kind?: Passage["kind"];
 }) {
   const derived = isAgentText({ kind });
-  // Agent text is Markdown only by its own conversion, not by the original's type.
   const excerpt =
     !derived && isMarkdownSource(source) ? (
-      <div className="evidence-excerpt markdown">
+      <div className="pc-card p-4 markdown bg-[var(--pc-surface-subtle)]/50">
         <Markdown body={body} mode="source" />
       </div>
     ) : (
-      <pre className="evidence-excerpt source-text">{body}</pre>
+      <pre className="source-text">{body}</pre>
     );
   return derived ? (
-    <>
+    <div className="space-y-2">
       <AgentTextLabel />
       {excerpt}
-    </>
+    </div>
   ) : (
     excerpt
   );
