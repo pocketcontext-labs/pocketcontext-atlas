@@ -106,8 +106,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--pc-accent);outline-
 // Policy returns the public routes, maintenance reads and observability lists.
 func Policy() appserver.Policy {
 	return appserver.Policy{
-		Accounts:    appserver.AccountsSingle,
-		PublicRoute: PublicRouteFactory,
+		Accounts:         appserver.AccountsSingle,
+		AllowPublicUIDev: true,
+		PublicRoute:      PublicRouteFactory,
 		Maintenance: maintenance.Policy{
 			ReadPosts: map[string]bool{"/api/context/query": true, "/api/context/search": true, "/api/files/token": true},
 			ReadGets:  map[string]bool{"/api/context/schema": true},
@@ -212,12 +213,12 @@ func publicRoute(method, p string, collections map[string]bool, sources map[stri
 	if _, icon := ReaderIcons[strings.TrimPrefix(p, "/")]; read && icon && strings.HasPrefix(p, "/") {
 		return true
 	}
-	if read && (p == "/api/context/schema" || p == "/api/spaces/default" || p == "/api/realtime" || p == "/api/mcp/redirect-exceptions") {
+	if read && (p == "/api/context/schema" || p == "/api/spaces/default" || p == "/api/realtime" || p == "/api/mcp/redirect-exceptions" || p == "/api/atlas/wake-status" || p == "/api/atlas/wake-webhook" || p == "/.well-known/drop/wake") {
 		return true
 	}
 	if method == http.MethodPost {
 		switch p {
-		case "/api/bundle/redeem", "/api/collections/users/auth-with-password", "/api/collections/users/auth-refresh", "/api/context/query", "/api/context/search", "/api/realtime", "/api/files/token", "/api/mcp/redirect-exceptions":
+		case "/api/bundle/redeem", "/api/collections/users/auth-with-password", "/api/collections/users/auth-refresh", "/api/context/query", "/api/context/search", "/api/realtime", "/api/files/token", "/api/mcp/redirect-exceptions", "/api/atlas/wake-token", "/api/atlas/wake-test", "/api/atlas/wake-webhook", "/api/atlas/wake-webhook-test":
 			return true
 		}
 	}

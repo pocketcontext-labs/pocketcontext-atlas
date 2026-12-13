@@ -392,14 +392,18 @@
     width: 16px;
     height: 16px;
     flex-shrink: 0;
+    margin-inline-start: 0;
     border-radius: 999px;
     background: #ffffff;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
     transform: translateX(0);
     transition: transform 160ms ease;
   }
+  .pc-switch-thumb[data-checked],
   .pc-switch[data-checked] .pc-switch-thumb,
   .pc-switch[aria-checked="true"] .pc-switch-thumb {
+    margin-inline-start: 0;
+    background: #ffffff;
     transform: translateX(18px);
   }
 
@@ -531,22 +535,51 @@
   /* Toast Region */
   .pc-toast-region {
     position: fixed;
-    right: 1rem;
-    bottom: 1rem;
+    inset: auto 1rem calc(1rem + env(safe-area-inset-bottom, 0px)) 1rem;
+    margin: 0;
+    margin-left: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    overflow: visible;
     z-index: 70;
     display: flex;
     flex-direction: column;
+    align-items: flex-end;
     gap: 0.5rem;
+    width: auto;
     max-width: min(360px, calc(100vw - 2rem));
+    pointer-events: none;
+  }
+  .pc-toast-region ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: 100%;
   }
   .pc-toast {
+    pointer-events: auto;
+    width: 100%;
     background: var(--pc-surface);
     color: var(--pc-text);
     border: 1px solid var(--pc-border-strong);
     border-radius: 10px;
-    padding: 0.75rem 1rem;
+    padding: 0.65rem 0.9rem;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
     font-size: 0.875rem;
+  }
+
+  /* Prevent iOS Safari auto-zoom on form controls < 16px */
+  @media (max-width: 640px) {
+    .pc-input,
+    input:not([type="checkbox"]):not([type="radio"]),
+    select,
+    textarea {
+      font-size: 16px;
+    }
   }
 
   /* =========================================================================

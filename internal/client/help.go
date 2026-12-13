@@ -141,6 +141,9 @@ var commandHelp = map[string]helpEntry{
 	"publish": {"publish RUN_ID --expected-revision N [--home SLUG | --clear-home --home-base ID]",
 		"Publish a staging run atomically after the server's integrity checks; the first problem refuses the publication (run check-run first to see all). A stale revision or a concurrent change fails with exit 4: re-read and reassess, never retry blindly.",
 		"pocketcontext-atlas publish RUN_ID_________ --expected-revision 3"},
+	"watch": {"watch [--db PATH | --url URL] [--wake-token TOKEN] [--topic SPACE_ID] [--runner claude|codex|agy|tmux|exec] [--mcp-server NAME] [--cmd CMD] [--cwd DIR] [--allow-all] [--dry-run] [--once]",
+		"Listen on the zero-wake SSE doorbell (/.well-known/drop/wake) and invoke a local agent runner whenever a new source is added to a space, without polling or waking a sleeping Drop microVM.",
+		"pocketcontext-atlas watch --url https://atlas.example.store --wake-token \"$TOKEN\" --runner claude"},
 }
 
 // printHelp prints the help of one command, or the overview for "".

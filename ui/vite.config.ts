@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 const safeName = (name: string) =>
   name.replace(/\.[cm]?js$/, "").replace(/[^A-Za-z0-9_-]+/g, "-") || "chunk";
 
+const publicDomain = process.env.POCKETCONTEXT_DEV_PUBLIC_DOMAIN;
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: {
@@ -22,10 +24,13 @@ export default defineConfig({
     strictPort: true,
     cors: false,
     fs: { strict: true, allow: [fileURLToPath(new URL(".", import.meta.url))] },
-    ws: {
-      path: "/__ui_hmr",
-      clientPort: Number(process.env.POCKETCONTEXT_DEV_PORT || 8096),
-    },
+    hmr: publicDomain ? false : undefined,
+    ws: publicDomain
+      ? false
+      : {
+          path: "/__ui_hmr",
+          clientPort: Number(process.env.POCKETCONTEXT_DEV_PORT || 8096),
+        },
   },
   test: {
     include: ["src/**/*.test.{ts,tsx}"],

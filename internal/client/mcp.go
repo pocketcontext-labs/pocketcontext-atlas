@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/pocketcontext-labs/pocketcontext-atlas/internal/appconfig"
 	"github.com/pocketcontext-labs/pocketcontext-atlas/internal/buildinfo"
 	"github.com/pocketcontext-labs/pocketcontext-core/appserver"
 	"github.com/pocketcontext-labs/pocketcontext-core/mcpobserve"
@@ -49,11 +50,20 @@ func newMCPHandler(api http.Handler) http.Handler {
 	addMCPTools(server, api)
 	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{
 		Stateless: true, JSONResponse: true, MaxRequestBodyBytes: mcpInputLimit, PropagateRequestCancellation: true,
+		// Reverse proxies and loopback dev listeners can reach the public endpoint
+		// over 127.0.0.1. The SDK's local-address heuristic would reject its
+		// configured public Host. Our wrapper below requires the stronger
+		// exact-origin boundary and OAuth.
+		DisableLocalhostProtection: true,
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token := appserver.MCPAuthToken(r.Context())
 		if token == "" {
 			http.Error(w, "MCP authorization required", http.StatusUnauthorized)
+			return
+		}
+		if !appconfig.ValidatedMCPPublicRequest(r) {
+			http.Error(w, "Configured public MCP origin required", http.StatusForbidden)
 			return
 		}
 		// No protocol session retains credentials. The caller is bound to this HTTP

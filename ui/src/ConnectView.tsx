@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { api, type ConnectedApp, type ConnectionState } from "./api";
 import CustomDomainSettings from "./CustomDomainSettings";
+import WakeWatcherCard, { type WakeScopeOption } from "./WakeWatcherCard";
 import { Button, Switch } from "./components/ui/primitives";
 import { toast } from "./components/ui/toast";
 
@@ -185,14 +186,14 @@ function CopyBox({ value, label }: { value: string; label: string }) {
   };
 
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-lg border border-[var(--pc-border-strong)] bg-[var(--pc-surface-subtle)] px-3 py-2">
+    <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--pc-border-strong)] bg-[var(--pc-surface-subtle)] px-3 py-2">
       <code className="flex-1 min-w-0 break-all text-xs sm:text-sm font-mono text-[var(--pc-text)]">
         {value}
       </code>
       <Button
         variant="secondary"
         size="sm"
-        className="self-start sm:self-auto shrink-0"
+        className="shrink-0"
         onClick={() => void handleCopy()}
       >
         {copied ? (
@@ -522,6 +523,25 @@ export default function ConnectView() {
     kind: "checking",
   });
   const [attempt, setAttempt] = useState(0);
+  const [spaceScopes, setSpaceScopes] = useState<WakeScopeOption[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .listSpaces()
+      .then((spaces) => {
+        if (!active) return;
+        setSpaceScopes(
+          spaces
+            .filter((s) => !s.archived)
+            .map((s) => ({ id: s.id, label: s.name })),
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -658,6 +678,7 @@ export default function ConnectView() {
             </details>
           </section>
 
+          <WakeWatcherCard scopes={spaceScopes} />
           <ConnectedAppsCard />
           <MCPRedirectExceptionsCard />
 
@@ -674,26 +695,29 @@ export default function ConnectView() {
       )}
 
       {connection.kind === "local" && (
-        <section
-          className="pc-card p-4 sm:p-6 space-y-4"
-          aria-label="Local CLI connection"
-        >
-          <div className="flex items-center gap-2">
-            <Terminal
-              size={17}
-              className="text-[var(--pc-accent)] shrink-0"
-              aria-hidden="true"
-            />
-            <h2 className="text-base font-semibold m-0">Local CLI &amp; skill</h2>
-          </div>
-          <p className="text-xs sm:text-sm text-[var(--pc-text-muted)] m-0">
-            This workspace is running locally without remote MCP enabled.
-            Install the Atlas CLI skill for your coding agent, or start the
-            server with <code className="font-mono">--mcp</code> over HTTPS to
-            enable remote OAuth MCP clients.
-          </p>
-          <CopyBox value={SKILL_COMMAND} label="Skill command" />
-        </section>
+        <>
+          <section
+            className="pc-card p-4 sm:p-6 space-y-4"
+            aria-label="Local CLI connection"
+          >
+            <div className="flex items-center gap-2">
+              <Terminal
+                size={17}
+                className="text-[var(--pc-accent)] shrink-0"
+                aria-hidden="true"
+              />
+              <h2 className="text-base font-semibold m-0">Local CLI &amp; skill</h2>
+            </div>
+            <p className="text-xs sm:text-sm text-[var(--pc-text-muted)] m-0">
+              This workspace is running locally without remote MCP enabled.
+              Install the Atlas CLI skill for your coding agent, or start the
+              server with <code className="font-mono">--mcp</code> over HTTPS to
+              enable remote OAuth MCP clients.
+            </p>
+            <CopyBox value={SKILL_COMMAND} label="Skill command" />
+          </section>
+          <WakeWatcherCard scopes={spaceScopes} />
+        </>
       )}
     </div>
   );

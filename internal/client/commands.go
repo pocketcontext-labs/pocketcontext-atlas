@@ -267,7 +267,7 @@ parsed:
 		return nil
 	}
 	spec := map[string][2][]string{
-		"serve":          {{"ui-dev", "port", "domain", "acme-email"}, {"take-over", "headless", "tcp-only", "tunnel", "mcp", "hosted", "hosted-init", "hosted-restore"}},
+		"serve":          {{"ui-dev", "port", "domain", "acme-email", "dev-http-address"}, {"take-over", "headless", "tcp-only", "tunnel", "mcp", "hosted", "hosted-init", "hosted-restore", "public-ui-dev"}},
 		"start":          {nil, {"take-over"}},
 		"ensure-running": {nil, {"take-over"}},
 		"stop":           {nil, nil},
@@ -314,6 +314,7 @@ parsed:
 		"login":          {nil, {"password-stdin", "code-stdin"}},
 		"logout":         {nil, nil},
 		"tunnel":         {{"out", "file"}, {"new-address", "address-stdin", "save", "stdin", "foreground", "background", "no-browser", "skip-reader"}},
+		"watch":          {{"wake-token", "topic", "runner", "mcp-server", "cmd", "cwd", "codex-thread", "tmux-target", "agy-project", "agy-conversation", "agy-mode"}, {"allow-all", "dry-run", "once"}},
 	}
 	s, known := spec[command]
 	if !known {
@@ -360,6 +361,9 @@ parsed:
 		remote = os.Getenv("POCKETCONTEXT_URL")
 	}
 	if fromFlag || remote != "" {
+		if command == "watch" {
+			return runWatchRemote(remote, a)
+		}
 		if command == "open" && a.bools["public"] {
 			return fail(2, "open --public runs on the hosting computer; use --db, not --url")
 		}
@@ -392,7 +396,7 @@ parsed:
 		if a.has("ui-dev") && a.flags["ui-dev"] == "" {
 			return fail(2, "--ui-dev needs a loopback Vite URL")
 		}
-		if a.bools["headless"] && (a.bools["tcp-only"] || a.has("port") || a.has("ui-dev")) {
+		if a.bools["headless"] && (a.bools["tcp-only"] || a.has("port") || (a.has("ui-dev") && !a.bools["public-ui-dev"])) {
 			return fail(2, "--headless cannot be combined with TCP or UI development options")
 		}
 		servePort := 0
@@ -403,7 +407,17 @@ parsed:
 			}
 			servePort = n
 		}
-		opts := appserver.ServeOptions{TakeOver: a.bools["take-over"], UIDev: a.flags["ui-dev"], Headless: a.bools["headless"], TCPOnly: a.bools["tcp-only"], Port: servePort, HTTPSDomain: a.flags["domain"], ACMEEmail: a.flags["acme-email"]}
+		opts := appserver.ServeOptions{
+			TakeOver:       a.bools["take-over"],
+			UIDev:          a.flags["ui-dev"],
+			PublicUIDev:    a.bools["public-ui-dev"],
+			DevHTTPAddress: a.flags["dev-http-address"],
+			Headless:       a.bools["headless"],
+			TCPOnly:        a.bools["tcp-only"],
+			Port:           servePort,
+			HTTPSDomain:    a.flags["domain"],
+			ACMEEmail:      a.flags["acme-email"],
+		}
 		opts.Hosted = a.bools["hosted"]
 		opts.HostedInit = a.bools["hosted-init"]
 		opts.HostedRestore = a.bools["hosted-restore"]
@@ -510,6 +524,8 @@ parsed:
 		return loginCode(p, a, pretty)
 	case "skill":
 		return installSkills(p.DB, p.URL(), a.flags["agent"], a.flags["dir"], pretty)
+	case "watch":
+		return runWatchLocal(p, a)
 	}
 	c, err := New(p, a.flags["space"])
 	if err != nil {

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"math"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -15,6 +16,8 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/router"
+	"github.com/pocketcontext-labs/pocketcontext-core/wakestream"
+	"github.com/pocketcontext-labs/pocketcontext-core/wakewebhook"
 )
 
 var (
@@ -57,7 +60,18 @@ func Register(app core.App) {
 	// Domain integrity & audit hooks (pb_hooks/integrity.pb.js)
 	app.OnRecordCreateRequest(domainCollections...).BindFunc(integrityWrite)
 	app.OnRecordCreateExecute(domainCollections...).BindFunc(func(e *core.RecordEvent) error {
-		return integrityAudit(e, "create")
+		err := integrityAudit(e, "create")
+		if err == nil && e.Record != nil && e.Record.Collection().Name == "sources" {
+			spaceID := e.Record.GetString("space")
+			wakestream.Ring(e.App, spaceID)
+			wakewebhook.Notify(e.App, wakewebhook.Event{
+				Event:    "source.created",
+				TopicID:  spaceID,
+				RecordID: e.Record.Id,
+				Summary:  "New source added: " + e.Record.GetString("title"),
+			})
+		}
+		return err
 	})
 	app.OnRecordUpdateRequest(domainCollections...).BindFunc(integrityWrite)
 	app.OnRecordUpdateExecute(domainCollections...).BindFunc(func(e *core.RecordEvent) error {
@@ -82,6 +96,37 @@ func Register(app core.App) {
 		se.Router.GET("/api/pocketcontext/runs/{id}/check", runCheckRequest).Bind(apis.RequireAuth("users"))
 		se.Router.GET("/api/mcp/redirect-exceptions", mcpRedirectExceptionsGetRequest).Bind(apis.RequireAuth("users"))
 		se.Router.POST("/api/mcp/redirect-exceptions", mcpRedirectExceptionsUpdateRequest).Bind(apis.RequireAuth("users"))
+		return se.Next()
+	})
+}
+
+// RegisterWakeStream attaches the wake_stream_v1 SSE doorbell broker and the
+// owner-only outbound wake webhook dispatcher under /api/atlas/wake-*.
+func RegisterWakeStream(app core.App, cacheDir string) {
+	keyPath := ""
+	hookPath := ""
+	if cacheDir != "" {
+		keyPath = filepath.Join(cacheDir, "atlas-wake.key")
+		hookPath = filepath.Join(cacheDir, "atlas-wake-webhook.json")
+	}
+	broker := wakestream.New(wakestream.Config{
+		KeyPath: keyPath,
+	})
+	broker.Attach(app)
+
+	hook := wakewebhook.New(wakewebhook.Config{
+		StorePath: hookPath,
+		AppName:   "atlas",
+	})
+	hook.Attach(app)
+
+	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
+		if err := broker.RegisterRoutes(se, "/api/atlas"); err != nil {
+			return err
+		}
+		if err := hook.RegisterRoutes(se, "/api/atlas"); err != nil {
+			return err
+		}
 		return se.Next()
 	})
 }

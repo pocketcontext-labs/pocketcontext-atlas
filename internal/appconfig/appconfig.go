@@ -2,7 +2,10 @@
 package appconfig
 
 import (
+	"net/http"
+	"net/url"
 	"slices"
+	"strings"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 
@@ -31,6 +34,11 @@ func Hooks() appserver.Hooks {
 	return appserver.Hooks{
 		Register: func(app core.App, ctx appserver.RegisterContext) error {
 			atlasruntime.Register(app)
+			if ctx.Project != nil {
+				atlasruntime.RegisterWakeStream(app, ctx.Project.Cache)
+			} else {
+				atlasruntime.RegisterWakeStream(app, "")
+			}
 			data, err := assets.Assets.ReadFile("server.json")
 			if err != nil {
 				return err
@@ -61,4 +69,18 @@ func NewRuntime(hooks appserver.Hooks, policy appserver.Policy) (*appserver.Runt
 // release of it. An earlier id may be diagnosed and stopped, never adopted.
 func KnownApp(app string) bool {
 	return app == Identity.AppID || slices.Contains(Identity.LegacyAppIDs, app)
+}
+
+// ValidatedMCPPublicRequest identifies a request that passed the configured
+// public host and origin boundary. A client or forwarded header cannot supply it.
+func ValidatedMCPPublicRequest(r *http.Request) bool {
+	origin, ok := appserver.PublicOrigin(r)
+	if !ok || !appserver.IsPublicRequest(r) {
+		return false
+	}
+	u, err := url.Parse(origin)
+	if err != nil || strings.TrimSuffix(r.Host, ":443") != u.Host {
+		return false
+	}
+	return r.Header.Get("Origin") == "" || r.Header.Get("Origin") == origin
 }

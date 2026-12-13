@@ -3,12 +3,14 @@ package client
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/router"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/pocketcontext-labs/pocketcontext-atlas/internal/appconfig"
@@ -499,5 +502,161 @@ func TestMCPRejectsOversizedAndMalformedProtocolBodies(t *testing.T) {
 		if rec.Code < 400 {
 			t.Fatalf("malformed/oversized body accepted: %d", rec.Code)
 		}
+	}
+}
+
+// Regression test: when Atlas listens on 127.0.0.1 behind a reverse proxy or
+// Cloudflare tunnel (--dev-http-address / hosted proxy), http.LocalAddrContextKey
+// is loopback while Host is the public domain. go-sdk's default localhost
+// protection would return 403 unless DisableLocalhostProtection is paired with
+// appconfig.ValidatedMCPPublicRequest.
+func TestMCPLoopbackProxyWithPublicHost(t *testing.T) {
+	const domain = "atlas-dev.example.test"
+	app := core.NewBaseApp(core.BaseAppConfig{DataDir: t.TempDir()})
+	appconfig.Runtime.RegisterAccountAccess(app)
+	if err := app.Bootstrap(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = app.ResetBootstrapState() })
+	if err := app.RunAllMigrations(); err != nil {
+		t.Fatal(err)
+	}
+	var apiRouter http.Handler
+	adapter := newMCPHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { apiRouter.ServeHTTP(w, r) }))
+	ts, err := appconfig.Runtime.NewTestServer(app, appserver.TestServerOptions{
+		Domain:     domain,
+		Cache:      t.TempDir(),
+		MCP:        true,
+		MCPHandler: adapter,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = app.OnTerminate().Trigger(&core.TerminateEvent{App: app}) })
+	apiRouter = ts.Router()
+
+	users, err := app.FindCollectionByNameOrId("users")
+	if err != nil {
+		t.Fatal(err)
+	}
+	account := core.NewRecord(users)
+	account.SetEmail(appconfig.Identity.LocalAccountEmail)
+	account.SetPassword("synthetic-password-1234")
+	if err := app.Save(account); err != nil {
+		t.Fatal(err)
+	}
+	readerToken, err := account.NewAuthToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Serve over a real 127.0.0.1 TCP listener so http.LocalAddrContextKey is loopback.
+	srv := httptest.NewServer(ts.Public())
+	defer srv.Close()
+
+	doReq := func(method, path, host, auth, contentType, body string) (*http.Response, []byte) {
+		t.Helper()
+		req, err := http.NewRequest(method, srv.URL+path, strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Host = host
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		req.Header.Set("MCP-Protocol-Version", "2025-11-25")
+		if contentType != "" {
+			req.Header.Set("Content-Type", contentType)
+		}
+		if auth != "" {
+			req.Header.Set("Authorization", auth)
+		}
+		resp, err := srv.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp, b
+	}
+
+	// 1. Dynamic client registration
+	callback := "https://client.example.test/callback"
+	resp, body := doReq("POST", "/oauth/register", domain, "", "application/json", `{"client_name":"synthetic","redirect_uris":["`+callback+`"],"token_endpoint_auth_method":"none"}`)
+	if resp.StatusCode != 201 {
+		t.Fatalf("register status %d: %s", resp.StatusCode, body)
+	}
+	var reg struct {
+		ClientID string `json:"client_id"`
+	}
+	if err := json.Unmarshal(body, &reg); err != nil {
+		t.Fatal(err)
+	}
+
+	// 2. Authorize + approve
+	verifier := strings.Repeat("a", 43)
+	sum := sha256.Sum256([]byte(verifier))
+	challenge := base64.RawURLEncoding.EncodeToString(sum[:])
+	q := url.Values{
+		"client_id":             {reg.ClientID},
+		"redirect_uri":          {callback},
+		"response_type":         {"code"},
+		"state":                 {"st-1"},
+		"code_challenge":        {challenge},
+		"code_challenge_method": {"S256"},
+		"scope":                 {"knowledge"},
+		"resource":              {"https://" + domain + "/mcp"},
+	}
+	resp, body = doReq("POST", "/oauth/authorize?"+q.Encode(), domain, readerToken, "application/json", `{"approve":true}`)
+	if resp.StatusCode != 200 {
+		t.Fatalf("authorize status %d: %s", resp.StatusCode, body)
+	}
+	var authRes struct {
+		Redirect string `json:"redirect"`
+	}
+	if err := json.Unmarshal(body, &authRes); err != nil {
+		t.Fatal(err)
+	}
+	u, err := url.Parse(authRes.Redirect)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := u.Query().Get("code")
+	if code == "" {
+		t.Fatalf("missing code in redirect %q", authRes.Redirect)
+	}
+
+	// 3. Exchange code for bearer token
+	form := url.Values{
+		"grant_type":    {"authorization_code"},
+		"code":          {code},
+		"redirect_uri":  {callback},
+		"client_id":     {reg.ClientID},
+		"code_verifier": {verifier},
+		"resource":      {"https://" + domain + "/mcp"},
+	}
+	resp, body = doReq("POST", "/oauth/token", domain, "", "application/x-www-form-urlencoded", form.Encode())
+	if resp.StatusCode != 200 {
+		t.Fatalf("token status %d: %s", resp.StatusCode, body)
+	}
+	var tok struct {
+		AccessToken string `json:"access_token"`
+	}
+	if err := json.Unmarshal(body, &tok); err != nil || tok.AccessToken == "" {
+		t.Fatalf("invalid token response: %s", body)
+	}
+
+	// 4. Authenticated initialize & tools/list over 127.0.0.1 with public Host must return 200
+	resp, body = doReq("POST", "/mcp", domain, "Bearer "+tok.AccessToken, "application/json", `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}`)
+	if resp.StatusCode != 200 {
+		t.Fatalf("initialize status %d: %s", resp.StatusCode, body)
+	}
+	resp, body = doReq("POST", "/mcp", domain, "Bearer "+tok.AccessToken, "application/json", `{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`)
+	if resp.StatusCode != 200 {
+		t.Fatalf("tools/list status %d: %s", resp.StatusCode, body)
+	}
+	if !strings.Contains(string(body), `"list_spaces"`) {
+		t.Fatalf("tools/list missing expected tool: %s", body)
 	}
 }
