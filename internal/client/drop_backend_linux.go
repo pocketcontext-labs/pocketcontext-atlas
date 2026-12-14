@@ -71,8 +71,9 @@ func serveDropBackend(ctx context.Context, mode string, submitCode func(string) 
 		}
 		e.Router.GET("/api/drop/custom-domain", func(re *core.RequestEvent) error {
 			return re.JSON(http.StatusOK, map[string]any{
-				"hostname":   strings.ToLower(strings.TrimSuffix(strings.TrimSpace(os.Getenv("DROP_CUSTOM_DOMAIN")), ".")),
-				"manage_url": strings.TrimSpace(os.Getenv("DROP_APP_MANAGE_URL")),
+				"hostname":    strings.ToLower(strings.TrimSuffix(strings.TrimSpace(os.Getenv("DROP_CUSTOM_DOMAIN")), ".")),
+				"manage_url":  strings.TrimSpace(os.Getenv("DROP_APP_MANAGE_URL")),
+				"support_url": strings.TrimSpace(os.Getenv("DROP_APP_SUPPORT_URL")),
 			})
 		}).Bind(apis.RequireAuth())
 		if onStart != nil {

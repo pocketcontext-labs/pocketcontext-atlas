@@ -579,7 +579,8 @@ func addMCPTools(s *mcp.Server, api http.Handler) {
 	addMCPTool(s, api, "custom_domain_get", "Read this workspace's active Drop custom domain and Drop management link.", true, func(_ *Client, _ mcpEmpty) (any, error) {
 		return map[string]any{
 			"hostname":   strings.ToLower(strings.TrimSuffix(strings.TrimSpace(os.Getenv("DROP_CUSTOM_DOMAIN")), ".")),
-			"manage_url": strings.TrimSpace(os.Getenv("DROP_APP_MANAGE_URL")),
+			"manage_url":  strings.TrimSpace(os.Getenv("DROP_APP_MANAGE_URL")),
+			"support_url": strings.TrimSpace(os.Getenv("DROP_APP_SUPPORT_URL")),
 		}, nil
 	})
 }

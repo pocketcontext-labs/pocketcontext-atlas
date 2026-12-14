@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { Check, Copy, ExternalLink, Globe } from "lucide-react";
+import { Check, Copy, ExternalLink, Globe, LifeBuoy } from "lucide-react";
 import { pb } from "./api";
 
 interface CustomDomainStatus {
   hostname: string;
   manage_url?: string;
+  support_url?: string;
 }
 
 export default function CustomDomainSettings() {
@@ -42,6 +43,7 @@ export default function CustomDomainSettings() {
 
   const host = status?.hostname || "";
   const manageUrl = status?.manage_url || "";
+  const supportUrl = status?.support_url || "";
 
   const copyHost = async () => {
     if (!host) return;
@@ -81,17 +83,31 @@ export default function CustomDomainSettings() {
             PocketContext Drop.
           </p>
         </div>
-        {host && manageUrl && (
-          <a
-            href={manageUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="pc-btn pc-btn--secondary pc-btn--sm"
-          >
-            Manage in Drop
-            <ExternalLink size={13} aria-hidden="true" />
-          </a>
-        )}
+        <div className="flex items-center gap-2 flex-wrap">
+          {supportUrl && (
+            <a
+              href={supportUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="pc-btn pc-btn--ghost pc-btn--sm"
+            >
+              <LifeBuoy size={13} aria-hidden="true" />
+              Help &amp; Report a bug
+              <ExternalLink size={12} aria-hidden="true" />
+            </a>
+          )}
+          {host && manageUrl && (
+            <a
+              href={manageUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="pc-btn pc-btn--secondary pc-btn--sm"
+            >
+              Manage in Drop
+              <ExternalLink size={13} aria-hidden="true" />
+            </a>
+          )}
+        </div>
       </div>
 
       {host ? (
