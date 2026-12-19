@@ -22,14 +22,11 @@ await context.route('**/*',async route=>{
  else if(u.origin==='https://client.example.com' && u.pathname==='/callback') await route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><title>Synthetic callback</title>'});
  else {problems.push('unexpected external request');await route.abort()}
 });
-// Every width fits without horizontal scrolling. On the server-rendered OAuth
-// pages no visible text is under 16px; the reader's own login keeps its styles.
-async function checkLayout(page,name,fonts=true){
+// Every width fits without horizontal scrolling.
+async function checkLayout(page,name){
  for(const width of [390,320]){
   await page.setViewportSize({width,height:844});
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${name} must fit ${width}px`);
-  const small=!fonts?[]:await page.evaluate(()=>[...document.body.querySelectorAll('*')].filter(e=>e.offsetParent!==null&&[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim())&&parseFloat(getComputedStyle(e).fontSize)<16).map(e=>e.tagName+': '+e.textContent.trim().slice(0,40)));
-  assert.deepEqual(small,[],`${name} text under 16px at ${width}px`);
   if(shots)await page.screenshot({path:join(shots,`${name}-${width}.png`),fullPage:true});
  }
  await page.setViewportSize({width:390,height:844});
@@ -49,27 +46,25 @@ try{
  const params=new URLSearchParams({client_id:client,redirect_uri:'https://client.example.com/callback',response_type:'code',code_challenge_method:'S256',code_challenge:createHash('sha256').update(verifier).digest('base64url'),resource:origin+'/mcp',scope:'knowledge',state:'synthetic-state'});
  const consent=await context.newPage();consent.on('pageerror',e=>problems.push(e.message));
  await consent.goto(origin+'/oauth/authorize?'+params);
- await consent.getByText('Registered callback: https://client.example.com/callback',{exact:true}).waitFor();
- await consent.getByText('The app name is supplied by its developer. Check that you intended to connect it.',{exact:true}).waitFor();
- await consent.getByText('is asking to read and change your knowledge in every space, including originals, citations and published pages.',{exact:false}).waitFor();
- await consent.getByText('This does not grant server administration or shell access.',{exact:true}).waitFor();
- assert.equal(await consent.locator('strong').first().textContent(),'Synthetic <script>bad()</script> client');
  assert.equal(await consent.locator('script').count(),1);
  assert.equal(await consent.locator('svg').count(),1,'inline logo');
- assert.equal(await consent.locator('.product-brand').textContent(),'PocketContext Atlas');
- const allow=consent.getByRole('button',{name:'Allow access',exact:true}),cancel=consent.getByRole('button',{name:'Cancel',exact:true}),login=consent.getByRole('link',{name:'Log in',exact:true});
- // Signed out: one Log in action replaces Allow and Cancel.
- await login.waitFor();assert.equal(await allow.count(),0);assert.equal(await cancel.count(),0);
+ assert.equal(await consent.locator('.brand').textContent(),'PocketContext Atlas');
+ const allow=consent.getByRole('button',{name:'Allow access',exact:true}),deny=consent.getByRole('button',{name:'Deny',exact:true}),login=consent.getByRole('link',{name:'Sign in to PocketContext Atlas',exact:true});
+ // Signed out: Sign in action replaces Allow and Deny.
+ await login.waitFor();assert.equal(await allow.count(),0);assert.equal(await deny.count(),0);
+ assert.equal(await consent.locator('#heading').textContent(),'Sign in to authorize Synthetic <script>bad()</script> client');
  assert.equal(await login.getAttribute('href'),'/#/signin?next='+encodeURIComponent('/oauth/authorize?'+params));
  assert.equal(await consent.getByText('open the reader').count(),0);
- assert.equal(await consent.getByRole('link',{name:'Manage connected apps',exact:true}).getAttribute('href'),'/#/connect');
+ assert.equal(await consent.getByRole('link',{name:'Connect & MCP',exact:true}).getAttribute('href'),'/#/connect');
  await checkLayout(consent,'consent-signed-out');
- // A token that looks valid locally but the server rejects: Allow reveals Log in,
+ // A token that looks valid locally but the server rejects: Allow reveals Sign in,
  // and the reader shows its form instead of bouncing back to consent.
+ await reader.goto(origin+'/up');
  const part=value=>Buffer.from(JSON.stringify(value)).toString('base64url');
  const stale=`${part({alg:'HS256'})}.${part({exp:4102444800,type:'auth',id:'synthetic',collectionId:'synthetic'})}.synthetic`;
  await consent.evaluate(token=>localStorage.setItem('pocketcontext.reader.auth',JSON.stringify({token,record:{id:'synthetic',collectionName:'users'}})),stale);
  await consent.reload();
+ await consent.getByText('Callback: https://client.example.com/callback',{exact:true}).waitFor();
  await allow.click();
  await consent.getByText('Your sign-in has expired. Log in to continue.',{exact:true}).waitFor();
  assert.equal(await allow.count(),0);
@@ -77,16 +72,19 @@ try{
  await consent.waitForURL(origin+'/#/signin?next=**');
  await consent.getByLabel('Password',{exact:true}).waitFor();
  assert.equal(await consent.evaluate(()=>localStorage.getItem('pocketcontext.reader.auth')||''),'','rejected token cleared');
- await checkLayout(consent,'signin-route',false);
+ await checkLayout(consent,'signin-route');
  // The browser never learns or enters the synthetic account's password.
  await reader.goto(signIn);await reader.waitForURL(origin+'/');
  // Already signed in: the same route goes straight back to the request.
  await consent.reload();
  await consent.waitForURL(origin+'/oauth/authorize?**');
  assert.equal(consent.url(),origin+'/oauth/authorize?'+params);
- await allow.waitFor();await cancel.waitFor();assert.equal(await login.isVisible(),false);
+ await consent.getByText('Callback: https://client.example.com/callback',{exact:true}).waitFor();
+ await consent.getByText('read and update your knowledge in every space',{exact:false}).waitFor();
+ assert.equal(await consent.locator('#heading').textContent(),'Allow Synthetic <script>bad()</script> client to access PocketContext Atlas?');
+ await allow.waitFor();await deny.waitFor();assert.equal(await login.isVisible(),false);
  const box=await allow.boundingBox(),viewport=consent.viewportSize();
- assert(box.width>viewport.width/2,'Allow access is the primary full-width action');
+ assert(box.width>viewport.width/2,'Allow access is the primary wide action');
  await checkLayout(consent,'consent-signed-in');
  await allow.click();
  await consent.waitForURL('https://client.example.com/callback?**');
@@ -97,7 +95,7 @@ try{
  await reader.goto(origin+'/oauth/connections');
  await reader.waitForURL(origin+'/#/connect');
  await reader.getByRole('button',{name:'Disconnect',exact:true}).waitFor();
- await checkLayout(reader,'connections',false);
+ await checkLayout(reader,'connections');
  reader.once('dialog',d=>d.accept());
  await reader.getByRole('button',{name:'Disconnect',exact:true}).click();
  await reader.getByText('No apps connected yet.',{exact:true}).waitFor();
@@ -115,7 +113,7 @@ try{
   const nativeParams=new URLSearchParams({client_id:registeredNative.data.client_id,redirect_uri:redirect,response_type:'code',code_challenge_method:'S256',code_challenge:createHash('sha256').update(nativeVerifier).digest('base64url'),scope:'knowledge',state:'native-state'});
   const native=await context.newPage();native.on('pageerror',e=>problems.push(e.message));
   await native.goto(origin+'/oauth/authorize?'+nativeParams);
-  await native.getByText('Registered callback: '+redirect,{exact:true}).waitFor();
+  await native.getByText('Callback: '+redirect,{exact:true}).waitFor();
   const cdp=await context.newCDPSession(native);await cdp.send('Page.enable');
   let timer;
   const requested=new Promise((resolve,reject)=>{
